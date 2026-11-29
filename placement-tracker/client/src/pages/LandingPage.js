@@ -197,6 +197,18 @@ export default function LandingPage() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  // Lock background scroll when mobile drawer is open
+  useEffect(() => {
+    if (menuOpen) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "";
+    }
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [menuOpen]);
+
   // Gesture detection: Mouse swipe / swap left -> Go to Login
   useEffect(() => {
     let startX = 0;
@@ -205,6 +217,7 @@ export default function LandingPage() {
 
     // Pointer events (handles mouse click-and-drag and touch smoothly)
     const onPointerDown = (e) => {
+      if (menuOpen) return;
       const tag = e.target?.tagName?.toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select' || tag === 'button' || e.target?.closest('button') || e.target?.closest('a') || e.target?.closest('form')) {
         return;
@@ -451,21 +464,21 @@ export default function LandingPage() {
 
       {/* ============ NAV ============ */}
       <nav style={{
-        position: "fixed", top: 0, left: 0, right: 0, zIndex: 50,
+        position: "fixed", top: 0, left: 0, right: 0, zIndex: 60,
         display: "flex", alignItems: "center", justifyContent: "space-between",
         padding: "0 clamp(20px,4vw,56px)", height: 76,
-        background: scrollY > 40 ? "rgba(241,243,234,0.94)" : "transparent",
-        backdropFilter: scrollY > 40 ? "blur(14px)" : "none",
-        borderBottom: scrollY > 40 ? `1px solid ${C.hairline}` : "1px solid transparent",
+        background: menuOpen ? C.ink : scrollY > 40 ? "rgba(241,243,234,0.94)" : "transparent",
+        backdropFilter: (menuOpen || scrollY > 40) ? "blur(14px)" : "none",
+        borderBottom: menuOpen ? `1px solid ${C.hairlineDark}` : scrollY > 40 ? `1px solid ${C.hairline}` : "1px solid transparent",
         transition: "all 0.3s ease",
       }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <img src={PUBLIC_LOGO_IMG} alt="Sahyadri crest" style={{ height: 34, width: "auto" }} />
           <div>
-            <div style={{ fontFamily: display, fontWeight: 600, fontSize: "1.15rem", color: scrollY > 40 ? C.text : "#fff", lineHeight: 1 }}>
+            <div style={{ fontFamily: display, fontWeight: 600, fontSize: "1.15rem", color: (menuOpen || scrollY <= 40) ? "#fff" : C.text, lineHeight: 1 }}>
               PlaceTrack
             </div>
-            <div style={{ fontSize: "0.62rem", letterSpacing: "0.08em", color: scrollY > 40 ? C.muted : "rgba(255,255,255,0.75)", marginTop: 3 }}>
+            <div style={{ fontSize: "0.62rem", letterSpacing: "0.08em", color: (menuOpen || scrollY <= 40) ? "rgba(255,255,255,0.75)" : C.muted, marginTop: 3 }}>
               Sahyadri College · Placements
             </div>
           </div>
@@ -498,33 +511,89 @@ export default function LandingPage() {
           style={{
             background: "none", border: "none", cursor: "pointer",
             alignItems: "center", justifyContent: "center",
-            color: scrollY > 40 ? C.text : "#fff", padding: 8,
+            color: (menuOpen || scrollY <= 40) ? "#fff" : C.text, padding: 8,
           }}
         >
-          {menuOpen ? <X size={22} /> : <Menu size={22} />}
+          {menuOpen ? <X size={24} /> : <Menu size={24} />}
         </button>
       </nav>
 
-      {/* mobile dropdown */}
+      {/* mobile fullscreen drawer */}
       <div style={{
-        position: "fixed", top: 76, left: 0, right: 0, zIndex: 49,
-        background: C.ink, color: C.onDark,
-        maxHeight: menuOpen ? 320 : 0, overflow: "hidden",
-        transition: "max-height 0.35s cubic-bezier(0.4,0,0.2,1)",
-        borderBottom: menuOpen ? `1px solid ${C.hairlineDark}` : "none",
+        position: "fixed",
+        top: 76,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        zIndex: 55,
+        background: "rgba(19, 26, 16, 0.98)",
+        color: C.onDark,
+        backdropFilter: "blur(20px)",
+        WebkitBackdropFilter: "blur(20px)",
+        opacity: menuOpen ? 1 : 0,
+        visibility: menuOpen ? "visible" : "hidden",
+        pointerEvents: menuOpen ? "auto" : "none",
+        transform: menuOpen ? "translateY(0)" : "translateY(-12px)",
+        transition: "opacity 0.25s ease, transform 0.25s ease, visibility 0.25s ease",
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "space-between",
+        padding: "16px clamp(20px,4vw,56px) 32px",
+        overflowY: "auto",
       }}>
-        <div style={{ padding: "8px clamp(20px,4vw,56px) 24px", display: "flex", flexDirection: "column", gap: 4 }}>
+        <div style={{ display: "flex", flexDirection: "column" }}>
           {navLinks.map(l => (
-            <div key={l.id} onClick={() => scrollToId(l.id)} style={{
-              padding: "14px 0", fontSize: "1rem", fontWeight: 500, cursor: "pointer",
-              borderBottom: `1px solid ${C.hairlineDark}`,
-            }}>{l.label}</div>
+            <div
+              key={l.id}
+              onClick={() => scrollToId(l.id)}
+              style={{
+                padding: "16px 0",
+                fontSize: "1.08rem",
+                fontWeight: 500,
+                cursor: "pointer",
+                borderBottom: `1px solid ${C.hairlineDark}`,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                color: C.onDark,
+              }}
+            >
+              <span>{l.label}</span>
+              <span style={{ fontSize: "0.85rem", opacity: 0.4 }}>→</span>
+            </div>
           ))}
-          <button onClick={goToLogin} className="coder-btn" style={{
-            marginTop: 16, background: C.green, color: "#fff", border: "none",
-            borderRadius: 6, padding: "12px 22px", fontFamily: body, fontWeight: 600,
-            fontSize: "0.9rem", cursor: "pointer",
-          }}>Go to Login →</button>
+
+          <button
+            onClick={() => { setMenuOpen(false); goToLogin(); }}
+            className="coder-btn"
+            style={{
+              marginTop: 24,
+              background: C.green,
+              color: "#fff",
+              border: "none",
+              borderRadius: 8,
+              padding: "14px 22px",
+              fontFamily: body,
+              fontWeight: 600,
+              fontSize: "0.95rem",
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 8,
+              boxShadow: "0 6px 20px rgba(31, 92, 58, 0.4)",
+            }}
+          >
+            <span>Sign In to PlaceTrack</span>
+            <span>→</span>
+          </button>
+        </div>
+
+        <div style={{ paddingTop: 20, borderTop: `1px solid ${C.hairlineDark}`, fontSize: "0.78rem", color: C.mutedOnDark }}>
+          <div style={{ fontWeight: 600, color: C.onDark, marginBottom: 4 }}>
+            Sahyadri College of Engineering & Management
+          </div>
+          <div>Adyar, Mangaluru · Placement & Training Cell</div>
         </div>
       </div>
 
