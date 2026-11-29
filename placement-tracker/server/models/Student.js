@@ -30,4 +30,7 @@ const studentSchema = new mongoose.Schema({
   resume: { type: String, default: '' },
 }, { timestamps: true });
 
+// Compound index for high-performance eligibility lookups across large student rosters
+studentSchema.index({ isPlaced: 1, branch: 1, cgpa: -1 });
+
 module.exports = mongoose.model('Student', studentSchema);
