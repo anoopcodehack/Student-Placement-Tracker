@@ -1,0 +1,16 @@
+{
+  "name": "placement-tracker-workspace",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Workspace root for Student Placement Tracker",
+  "scripts": {
+    "test": "npm test --prefix placement-tracker",
+    "test:unit": "npm run test:unit --prefix placement-tracker",
+    "test:coverage": "npm run test:coverage --prefix placement-tracker",
+    "test:perf": "npm run test:perf --prefix placement-tracker",
+    "test:security": "npm run test:security --prefix placement-tracker",
+    "test:server": "npm run test:server --prefix placement-tracker",
+    "test:client": "npm run test:client --prefix placement-tracker",
+    "build": "npm run build --prefix placement-tracker"
+  }
+}
