@@ -107,11 +107,11 @@ export default function DriveApplicantsModal({ companyId, companyName, onClose }
             {/* Sub-bar: Search & Actions */}
             <div className="px-4 py-3 bg-light border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
               <div style={{ position: 'relative', width: 280, maxWidth: '100%' }}>
-                <i className="bi bi-search" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', fontSize: '0.85rem' }}></i>
+                <i className="bi bi-search input-icon-left" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', fontSize: '0.85rem', pointerEvents: 'none' }}></i>
                 <input
                   type="text"
-                  className="form-control form-control-sm"
-                  style={{ paddingLeft: 30 }}
+                  className="form-control form-control-sm input-with-icon-sm"
+                  style={{ paddingLeft: '2.1rem' }}
                   placeholder="Filter by name, USN, branch..."
                   value={search}
                   onChange={e => setSearch(e.target.value)}

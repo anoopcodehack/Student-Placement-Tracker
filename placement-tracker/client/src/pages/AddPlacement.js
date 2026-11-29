@@ -68,8 +68,8 @@ export default function AddPlacement() {
                 <i className="bi bi-person-check-fill text-primary me-2"></i>Select Student (Unplaced only)
               </h6>
               <div style={{position:'relative',marginBottom:10}}>
-                <i className="bi bi-search" style={{position:'absolute',left:11,top:'50%',transform:'translateY(-50%)',color:'#94a3b8',fontSize:'0.85rem'}}></i>
-                <input className="form-control" style={{paddingLeft:32}} placeholder="Search by name or roll no..."
+                <i className="bi bi-search input-icon-left" style={{position:'absolute',left:12,top:'50%',transform:'translateY(-50%)',color:'#94a3b8',fontSize:'0.85rem',pointerEvents:'none'}}></i>
+                <input className="form-control input-with-icon" style={{paddingLeft:'2.4rem'}} placeholder="Search by name or roll no..."
                   value={studentSearch} onChange={e=>setStudentSearch(e.target.value)} />
               </div>
               <div className="student-select-list">

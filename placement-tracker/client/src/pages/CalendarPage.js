@@ -127,8 +127,8 @@ export default function Companies() {
       {/* Filters */}
       <div className="d-flex gap-2 mb-3 flex-wrap">
         <div style={{ position: 'relative', flex: 1, minWidth: 200 }}>
-          <i className="bi bi-search" style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', fontSize: '0.85rem' }}></i>
-          <input className="form-control" style={{ paddingLeft: 32 }} placeholder="Search companies..."
+          <i className="bi bi-search input-icon-left" style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', fontSize: '0.85rem', pointerEvents: 'none' }}></i>
+          <input className="form-control input-with-icon" style={{ paddingLeft: '2.4rem' }} placeholder="Search companies..."
             value={search} onChange={e => setSearch(e.target.value)} />
         </div>
         <select className="form-select" style={{ width: 160 }} value={industry}

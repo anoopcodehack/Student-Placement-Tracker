@@ -96,16 +96,16 @@ export default function AddCompany() {
                 <div className="col-md-6">
                   <label className="form-label">Min Package (LPA)</label>
                   <div style={{position:'relative'}}>
-                    <span style={{position:'absolute',left:12,top:'50%',transform:'translateY(-50%)',color:'#94a3b8',fontSize:'0.85rem'}}>₹</span>
-                    <input type="number" className="form-control" style={{paddingLeft:26}} placeholder="3.5" min="0" step="0.5"
+                    <span className="input-icon-left" style={{position:'absolute',left:12,top:'50%',transform:'translateY(-50%)',color:'#94a3b8',fontSize:'0.85rem',pointerEvents:'none'}}>₹</span>
+                    <input type="number" className="form-control input-with-icon-sm" style={{paddingLeft:'2rem'}} placeholder="3.5" min="0" step="0.5"
                       value={form.packageRange.min} onChange={e=>setForm({...form,packageRange:{...form.packageRange,min:e.target.value}})} />
                   </div>
                 </div>
                 <div className="col-md-6">
                   <label className="form-label">Max Package (LPA)</label>
                   <div style={{position:'relative'}}>
-                    <span style={{position:'absolute',left:12,top:'50%',transform:'translateY(-50%)',color:'#94a3b8',fontSize:'0.85rem'}}>₹</span>
-                    <input type="number" className="form-control" style={{paddingLeft:26}} placeholder="45" min="0" step="0.5"
+                    <span className="input-icon-left" style={{position:'absolute',left:12,top:'50%',transform:'translateY(-50%)',color:'#94a3b8',fontSize:'0.85rem',pointerEvents:'none'}}>₹</span>
+                    <input type="number" className="form-control input-with-icon-sm" style={{paddingLeft:'2rem'}} placeholder="45" min="0" step="0.5"
                       value={form.packageRange.max} onChange={e=>setForm({...form,packageRange:{...form.packageRange,max:e.target.value}})} />
                   </div>
                 </div>

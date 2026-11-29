@@ -18,6 +18,7 @@ export default function Profile() {
   const [activeTab, setActiveTab] = useState('profile');
   const [editForm, setEditForm] = useState({ name: '', phone: '', linkedin: '', github: '' });
   const [pwForm, setPwForm]     = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
+  const [showPw, setShowPw]     = useState({ current: false, new: false, confirm: false });
   const [uploading, setUploading] = useState(false);
   const [avatarUploading, setAvatarUploading] = useState(false);
   const [saving, setSaving]     = useState(false);
@@ -597,31 +598,70 @@ export default function Profile() {
                   <div className="col-12">
                     <label className="form-label">Current Password</label>
                     <div style={{ position: 'relative' }}>
-                      <i className="bi bi-lock" style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }}></i>
-                      <input type="password" className="form-control" style={{ paddingLeft: 36 }}
+                      <i className="bi bi-lock input-icon-left"></i>
+                      <input
+                        type={showPw.current ? "text" : "password"}
+                        className="form-control input-with-icon"
+                        style={{ paddingLeft: '2.5rem', paddingRight: '2.5rem' }}
                         placeholder="Enter current password"
                         value={pwForm.currentPassword}
-                        onChange={e => setPwForm({ ...pwForm, currentPassword: e.target.value })} required />
+                        onChange={e => setPwForm({ ...pwForm, currentPassword: e.target.value })}
+                        required
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPw(p => ({ ...p, current: !p.current }))}
+                        style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: 0 }}
+                        title={showPw.current ? "Hide password" : "Show password"}
+                      >
+                        <i className={`bi ${showPw.current ? 'bi-eye-slash' : 'bi-eye'}`}></i>
+                      </button>
                     </div>
                   </div>
                   <div className="col-md-6">
                     <label className="form-label">New Password</label>
                     <div style={{ position: 'relative' }}>
-                      <i className="bi bi-key" style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }}></i>
-                      <input type="password" className="form-control" style={{ paddingLeft: 36 }}
+                      <i className="bi bi-key input-icon-left"></i>
+                      <input
+                        type={showPw.new ? "text" : "password"}
+                        className="form-control input-with-icon"
+                        style={{ paddingLeft: '2.5rem', paddingRight: '2.5rem' }}
                         placeholder="Minimum 6 characters"
                         value={pwForm.newPassword}
-                        onChange={e => setPwForm({ ...pwForm, newPassword: e.target.value })} required />
+                        onChange={e => setPwForm({ ...pwForm, newPassword: e.target.value })}
+                        required
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPw(p => ({ ...p, new: !p.new }))}
+                        style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: 0 }}
+                        title={showPw.new ? "Hide password" : "Show password"}
+                      >
+                        <i className={`bi ${showPw.new ? 'bi-eye-slash' : 'bi-eye'}`}></i>
+                      </button>
                     </div>
                   </div>
                   <div className="col-md-6">
                     <label className="form-label">Confirm New Password</label>
                     <div style={{ position: 'relative' }}>
-                      <i className="bi bi-key-fill" style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }}></i>
-                      <input type="password" className="form-control" style={{ paddingLeft: 36 }}
+                      <i className="bi bi-key-fill input-icon-left"></i>
+                      <input
+                        type={showPw.confirm ? "text" : "password"}
+                        className="form-control input-with-icon"
+                        style={{ paddingLeft: '2.5rem', paddingRight: '2.5rem' }}
                         placeholder="Re-enter new password"
                         value={pwForm.confirmPassword}
-                        onChange={e => setPwForm({ ...pwForm, confirmPassword: e.target.value })} required />
+                        onChange={e => setPwForm({ ...pwForm, confirmPassword: e.target.value })}
+                        required
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPw(p => ({ ...p, confirm: !p.confirm }))}
+                        style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: 0 }}
+                        title={showPw.confirm ? "Hide password" : "Show password"}
+                      >
+                        <i className={`bi ${showPw.confirm ? 'bi-eye-slash' : 'bi-eye'}`}></i>
+                      </button>
                     </div>
                     {/* Match indicator */}
                     {pwForm.confirmPassword && (

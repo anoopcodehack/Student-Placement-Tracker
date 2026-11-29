@@ -174,24 +174,24 @@ const handleSubmit = async (e) => {
                 <div className="col-md-6">
                   <label className="form-label">Your Name *</label>
                   <div style={{ position: 'relative' }}>
-                    <i className="bi bi-person" style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }}></i>
-                    <input className="form-control" style={{ paddingLeft: 32 }} placeholder="Aarav Sharma"
+                    <i className="bi bi-person input-icon-left" style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', pointerEvents: 'none' }}></i>
+                    <input className="form-control input-with-icon" style={{ paddingLeft: '2.4rem' }} placeholder="Aarav Sharma"
                       value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} required />
                   </div>
                 </div>
                 <div className="col-md-6">
                   <label className="form-label">Email Address *</label>
                   <div style={{ position: 'relative' }}>
-                    <i className="bi bi-envelope" style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }}></i>
-                    <input type="email" className="form-control" style={{ paddingLeft: 32 }} placeholder="you@email.com"
+                    <i className="bi bi-envelope input-icon-left" style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', pointerEvents: 'none' }}></i>
+                    <input type="email" className="form-control input-with-icon" style={{ paddingLeft: '2.4rem' }} placeholder="you@email.com"
                       value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} required />
                   </div>
                 </div>
                 <div className="col-md-6">
                   <label className="form-label">Phone Number</label>
                   <div style={{ position: 'relative' }}>
-                    <i className="bi bi-telephone" style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }}></i>
-                    <input className="form-control" style={{ paddingLeft: 32 }} placeholder="9876543210"
+                    <i className="bi bi-telephone input-icon-left" style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', pointerEvents: 'none' }}></i>
+                    <input className="form-control input-with-icon" style={{ paddingLeft: '2.4rem' }} placeholder="9876543210"
                       value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} />
                   </div>
                 </div>

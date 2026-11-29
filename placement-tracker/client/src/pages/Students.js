@@ -129,8 +129,8 @@ export default function Students() {
         <div className="row g-2 align-items-center">
           <div className="col-md-4">
             <div style={{position:'relative'}}>
-              <i className="bi bi-search" style={{position:'absolute',left:11,top:'50%',transform:'translateY(-50%)',color:'#94a3b8',fontSize:'0.85rem'}}></i>
-              <input className="form-control" style={{paddingLeft:32}} placeholder="Search name, roll no, email..."
+              <i className="bi bi-search input-icon-left" style={{position:'absolute',left:12,top:'50%',transform:'translateY(-50%)',color:'#94a3b8',fontSize:'0.85rem',pointerEvents:'none'}}></i>
+              <input className="form-control input-with-icon" style={{paddingLeft:'2.4rem'}} placeholder="Search name, roll no, email..."
                 value={filters.search} onChange={e=>setFilter('search',e.target.value)} />
             </div>
           </div>

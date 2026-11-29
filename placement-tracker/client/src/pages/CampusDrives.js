@@ -373,11 +373,11 @@ export default function CampusDrives() {
           {/* Search & Branch Select */}
           <div className="d-flex align-items-center gap-2 flex-grow-1 justify-content-end" style={{ maxWidth: 500 }}>
             <div style={{ position: 'relative', flex: 1 }}>
-              <i className="bi bi-search" style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', fontSize: '0.85rem' }}></i>
+              <i className="bi bi-search input-icon-left" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', fontSize: '0.85rem', pointerEvents: 'none' }}></i>
               <input
                 type="text"
-                className="form-control form-control-sm"
-                style={{ paddingLeft: 32 }}
+                className="form-control form-control-sm input-with-icon-sm"
+                style={{ paddingLeft: '2.1rem' }}
                 placeholder="Search company, role..."
                 value={search}
                 onChange={e => setSearch(e.target.value)}

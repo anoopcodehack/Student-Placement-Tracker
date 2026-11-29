@@ -350,11 +350,11 @@ export default function CompanyPrepHub() {
               {/* Search */}
               <div className="col-12 col-md-5">
                 <div style={{ position: 'relative' }}>
-                  <i className="bi bi-search" style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', fontSize: '0.85rem' }}></i>
+                  <i className="bi bi-search input-icon-left" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', fontSize: '0.85rem', pointerEvents: 'none' }}></i>
                   <input
                     type="text"
-                    className="form-control form-control-sm"
-                    style={{ paddingLeft: 32 }}
+                    className="form-control form-control-sm input-with-icon-sm"
+                    style={{ paddingLeft: '2.1rem' }}
                     placeholder="Search question, concept, or keyword..."
                     value={searchQuery}
                     onChange={e => setSearchQuery(e.target.value)}

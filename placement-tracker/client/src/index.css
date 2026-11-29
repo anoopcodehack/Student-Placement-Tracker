@@ -462,13 +462,34 @@ a { text-decoration: none; }
   font-family: 'Plus Jakarta Sans', sans-serif;
   color: var(--text) !important;
   background-color: var(--surface) !important;
-  padding: 0.5rem 0.85rem !important;
+  padding: 0.5rem 0.85rem;
   transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
 }
 .form-control:focus, .form-select:focus {
   border-color: var(--primary) !important;
   box-shadow: 0 0 0 3px rgba(31, 92, 58, 0.14) !important;
   outline: none !important;
+}
+.input-with-icon,
+.form-control.input-with-icon {
+  padding-left: 2.45rem !important;
+}
+.input-with-icon-sm,
+.form-control.input-with-icon-sm {
+  padding-left: 2.15rem !important;
+}
+.input-icon-left {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #94a3b8;
+  pointer-events: none;
+  font-size: 0.95rem;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .form-label {
   font-size: 0.8rem;
