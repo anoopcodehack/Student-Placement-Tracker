@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: placement-tracker-api
+    env: node
+    plan: free
+    buildCommand: "cd placement-tracker/server && npm ci"
+    startCommand: "cd placement-tracker/server && npm start"
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CLIENT_URL
+        sync: false

@@ -1,0 +1,105 @@
+name: CI / Automated Testing Pipeline
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-tests:
+    name: Backend Unit & Integration Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: placement-tracker/server
+
+    strategy:
+      matrix:
+        node-version: [18.x, 20.x]
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'npm'
+          cache-dependency-path: placement-tracker/server/package-lock.json
+
+      - name: Install Server Dependencies
+        run: npm ci
+
+      - name: Run Backend Unit Tests (Core Business Logic)
+        run: npm run test:unit
+
+      - name: Run Code Coverage Verification
+        run: npm run test:coverage
+
+      - name: Run High-Load Performance & Concurrency Benchmarks
+        run: npm run test:perf
+
+      - name: Run Security & Penetration Testing Suite
+        run: npm run test:security
+        env:
+          JWT_SECRET: ci_test_secret_key_12345
+
+      - name: Run Backend Integration & Flow Verification Tests
+        run: npm run test:integration
+        env:
+          JWT_SECRET: ci_test_secret_key_12345
+          NODE_ENV: test
+
+  frontend-tests-and-build:
+    name: Frontend Unit Tests & Production Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: placement-tracker/client
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20.x
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20.x
+          cache: 'npm'
+          cache-dependency-path: placement-tracker/client/package-lock.json
+
+      - name: Install Client Dependencies
+        run: npm ci
+
+      - name: Run Client Unit Tests
+        run: npm test
+        env:
+          CI: true
+
+      - name: Verify Client Production Build
+        run: npm run build
+        env:
+          CI: false
+
+  ci-summary:
+    name: CI Pipeline Status
+    needs: [backend-tests, frontend-tests-and-build]
+    runs-on: ubuntu-latest
+    if: always()
+    steps:
+      - name: Check Overall Status
+        run: |
+          if [ "${{ needs.backend-tests.result }}" = "success" ] && [ "${{ needs.frontend-tests-and-build.result }}" = "success" ]; then
+            echo "🎉 All backend and frontend automated test suites passed successfully!"
+            exit 0
+          else
+            echo "❌ CI Pipeline Failed. Please inspect the failed jobs above."
+            exit 1
+          fi
