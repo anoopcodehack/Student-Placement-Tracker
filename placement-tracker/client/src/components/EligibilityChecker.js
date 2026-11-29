@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import axios from 'axios';
+import { toast } from 'react-toastify';
 
 export default function EligibilityChecker({ companies = [] }) {
   const [selectedCompany, setSelectedCompany] = useState('');
@@ -8,14 +9,17 @@ export default function EligibilityChecker({ companies = [] }) {
   const [notifying, setNotifying] = useState(false);
 
   const fetchEligible = async () => {
-    if (!selectedCompany) return alert('Select a company');
+    if (!selectedCompany) {
+      toast.warning('Please select a company');
+      return;
+    }
     setLoading(true);
     setResult(null);
     try {
       const { data } = await axios.get(`/api/eligibility/${selectedCompany}`);
       setResult(data);
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed');
+      toast.error(err.response?.data?.message || 'Failed to fetch eligibility');
     } finally {
       setLoading(false);
     }
@@ -26,9 +30,9 @@ export default function EligibilityChecker({ companies = [] }) {
     setNotifying(true);
     try {
       const { data } = await axios.post(`/api/eligibility/${selectedCompany}/notify`);
-      alert(`Notified ${data.notified} students successfully.`);
+      toast.success(`Notified ${data.notified} students successfully.`);
     } catch (err) {
-      alert('Notification failed');
+      toast.error(err.response?.data?.message || 'Notification failed');
     } finally {
       setNotifying(false);
     }

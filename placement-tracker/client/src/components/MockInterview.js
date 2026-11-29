@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import axios from 'axios';
+import { toast } from 'react-toastify';
 
 const COMPANIES = [
   'TCS', 'Infosys', 'Wipro', 'Cognizant', 'Accenture',
@@ -37,7 +38,10 @@ export default function MockInterview({ student }) {
 
   // Generate questions
   const startInterview = async () => {
-    if (!company || !role) return alert('Please select company and role');
+    if (!company || !role) {
+      toast.warning('Please select company and role');
+      return;
+    }
     setLoading(true);
     try {
       const { data } = await axios.post('/api/mock-interview/questions', {
@@ -50,7 +54,7 @@ export default function MockInterview({ student }) {
       setAnswer('');
       setPhase('interview');
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to generate questions');
+      toast.error(err.response?.data?.message || 'Failed to generate questions');
     } finally {
       setLoading(false);
     }
@@ -58,7 +62,10 @@ export default function MockInterview({ student }) {
 
   // Submit answer and get feedback
   const submitAnswer = async () => {
-    if (!answer.trim()) return alert('Please type your answer');
+    if (!answer.trim()) {
+      toast.warning('Please type your answer');
+      return;
+    }
     setEvalLoading(true);
     try {
       const { data } = await axios.post('/api/mock-interview/evaluate', {
@@ -82,7 +89,7 @@ export default function MockInterview({ student }) {
         setAnswer('');
       }
     } catch (err) {
-      alert('Evaluation failed');
+      toast.error('Evaluation failed');
     } finally {
       setEvalLoading(false);
     }

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import axios from 'axios';
+import { toast } from 'react-toastify';
 import { API_BASE_URL } from '../utils/runtimeConfig';
 
 export default function ATSScorer({ student }) {
@@ -17,9 +18,13 @@ export default function ATSScorer({ student }) {
 
   const handleAnalyze = async () => {
     if (!file && !student.resume) {
-      return alert('Please upload a resume PDF');
+      toast.warning('Please upload a resume PDF');
+      return;
     }
-    if (!jd.trim()) return alert('Please enter a job description');
+    if (!jd.trim()) {
+      toast.warning('Please enter a job description');
+      return;
+    }
 
     setLoading(true);
     setResult(null);
@@ -44,9 +49,10 @@ export default function ATSScorer({ student }) {
       });
 
       setResult(data.data);
+      toast.success('ATS resume analysis completed!');
     } catch (err) {
       console.error('ATS Scorer Error:', err);
-      alert(err.response?.data?.message || err.message || 'Analysis failed');
+      toast.error(err.response?.data?.message || err.message || 'Analysis failed');
     } finally {
       setLoading(false);
     }
