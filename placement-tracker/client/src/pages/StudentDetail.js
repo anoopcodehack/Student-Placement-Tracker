@@ -73,8 +73,9 @@ export default function StudentDetail() {
             }}>{initials}</div>
             <h4 style={{fontFamily:'Syne,sans-serif',fontWeight:800,marginBottom:4}}>{student.name}</h4>
             <p style={{color:'#64748b',fontSize:'0.85rem',marginBottom:12}}>{student.email}</p>
-            <span className={`badge rounded-pill px-3 py-2 mb-4 ${student.isPlaced?'badge-placed':'badge-unplaced'}`}>
-              {student.isPlaced?'✓ Placed':'○ Unplaced'}
+            <span className={`badge rounded-pill px-3 py-2 mb-4 d-inline-flex align-items-center gap-1 ${student.isPlaced ? 'badge-placed' : 'badge-unplaced'}`}>
+              <i className={`bi ${student.isPlaced ? 'bi-check-circle-fill' : 'bi-dash-circle'}`}></i>
+              <span>{student.isPlaced ? 'Placed' : 'Unplaced'}</span>
             </span>
             <div className="row g-2 text-center">
               {[

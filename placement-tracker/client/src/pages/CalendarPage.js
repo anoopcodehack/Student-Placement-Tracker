@@ -72,7 +72,7 @@ export default function Companies() {
         ...dateModal,
         visitDate: newDate,
       });
-      toast.success(`Visit date set for ${dateModal.name}! 📅`);
+      toast.success(`Visit date set for ${dateModal.name}!`);
       setDateModal(null);
       fetchCompanies();
     } catch (err) {
@@ -235,8 +235,22 @@ export default function Companies() {
                               color: isToday(c.visitDate) ? '#1f5c3a' :
                                      isUpcoming(c.visitDate) ? '#059669' : '#94a3b8',
                             }}>
-                              {isToday(c.visitDate) ? '🔴 TODAY' :
-                               isUpcoming(c.visitDate) ? '🟢 Upcoming Drive' : '⚫ Completed'}
+                              {isToday(c.visitDate) ? (
+                                <span className="d-inline-flex align-items-center gap-1">
+                                  <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#dc2626', display: 'inline-block' }}></span>
+                                  TODAY
+                                </span>
+                              ) : isUpcoming(c.visitDate) ? (
+                                <span className="d-inline-flex align-items-center gap-1">
+                                  <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#059669', display: 'inline-block' }}></span>
+                                  Upcoming Drive
+                                </span>
+                              ) : (
+                                <span className="d-inline-flex align-items-center gap-1">
+                                  <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#94a3b8', display: 'inline-block' }}></span>
+                                  Completed
+                                </span>
+                              )}
                             </div>
                             <div style={{ fontSize: '0.82rem', fontWeight: 600, color: '#1e293b', marginTop: 2 }}>
                               <i className="bi bi-calendar3 me-1"></i>{fmtDate(c.visitDate)}

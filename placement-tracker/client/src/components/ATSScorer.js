@@ -82,7 +82,7 @@ export default function ATSScorer({ student }) {
       <div className="mb-3">
         <label className="form-label">
           Resume PDF
-          {student.resume && <span style={{ color: '#059669', fontSize: '0.75rem', marginLeft: 8 }}>✓ Existing resume will be used if no file uploaded</span>}
+          {student.resume && <span style={{ color: '#059669', fontSize: '0.75rem', marginLeft: 8 }}><i className="bi bi-check-circle-fill me-1"></i>Existing resume will be used if no file uploaded</span>}
         </label>
         <input
           type="file"
@@ -188,8 +188,9 @@ export default function ATSScorer({ student }) {
                   <i className="bi bi-star-fill me-1"></i>Strengths
                 </div>
                 {result.strengths.map((s, i) => (
-                  <div key={i} style={{ fontSize: '0.8rem', color: '#1e3a8a', marginBottom: 4, display: 'flex', gap: 6 }}>
-                    <span style={{ color: '#1a56db', flexShrink: 0 }}>✓</span>{s}
+                  <div key={i} style={{ fontSize: '0.8rem', color: '#1e3a8a', marginBottom: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <i className="bi bi-check2 text-primary" style={{ flexShrink: 0 }}></i>
+                    <span>{s}</span>
                   </div>
                 ))}
               </div>
@@ -202,8 +203,9 @@ export default function ATSScorer({ student }) {
                   <i className="bi bi-lightbulb-fill me-1"></i>Improvements
                 </div>
                 {result.improvements.map((s, i) => (
-                  <div key={i} style={{ fontSize: '0.8rem', color: '#92400e', marginBottom: 4, display: 'flex', gap: 6 }}>
-                    <span style={{ color: '#d97706', flexShrink: 0 }}>→</span>{s}
+                  <div key={i} style={{ fontSize: '0.8rem', color: '#92400e', marginBottom: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <i className="bi bi-arrow-right-short text-warning" style={{ flexShrink: 0, fontSize: '1rem', lineHeight: 1 }}></i>
+                    <span>{s}</span>
                   </div>
                 ))}
               </div>

@@ -111,7 +111,7 @@ export default function Interviews() {
       <div className="topbar">
         <div>
           <h1 className="page-title">Interview Experiences</h1>
-          <p className="page-sub">Real experiences shared by placed students — learn from them! 🎯</p>
+          <p className="page-sub">Real experiences shared by placed students — learn from their journey</p>
         </div>
         {isStudent && (
           <button className="btn btn-primary" onClick={() => setShowForm(s => !s)}>
@@ -306,7 +306,7 @@ export default function Interviews() {
             No experiences shared yet
           </h6>
           <p style={{ fontSize: '0.85rem', color: '#94a3b8' }}>
-            Be the first to share your interview experience! Help your juniors 🙌
+            Be the first to share your interview experience and help your peers
           </p>
         </div>
       ) : (
@@ -348,8 +348,9 @@ export default function Interviews() {
                     <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '3px 10px', borderRadius: 20, background: diffColor.bg, color: diffColor.color }}>
                       {exp.difficulty}
                     </span>
-                    <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '3px 10px', borderRadius: 20, background: verdictColor.bg, color: verdictColor.color }}>
-                      {exp.verdict === 'Selected' ? '✓' : exp.verdict === 'Rejected' ? '✗' : '~'} {exp.verdict}
+                    <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '3px 10px', borderRadius: 20, background: verdictColor.bg, color: verdictColor.color, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                      <i className={`bi ${exp.verdict === 'Selected' ? 'bi-check-circle-fill' : exp.verdict === 'Rejected' ? 'bi-x-circle-fill' : 'bi-dash-circle-fill'}`} style={{ fontSize: '0.75rem' }}></i>
+                      <span>{exp.verdict}</span>
                     </span>
                     <i className={`bi ${isExpanded ? 'bi-chevron-up' : 'bi-chevron-down'}`} style={{ color: '#94a3b8', fontSize: '0.85rem' }}></i>
                   </div>

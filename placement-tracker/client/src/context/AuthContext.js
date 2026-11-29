@@ -37,7 +37,7 @@ export const AuthProvider = ({ children }) => {
     return user;
   };
 
-  // ── Register ── ✅ now accepts rollNo for student signup
+  // ── Register ── accepts rollNo for student signup
   const register = async (name, email, password, rollNo = '') => {
     const payload = { name, email, password };
     if (rollNo && rollNo.trim() !== '') {
@@ -52,7 +52,7 @@ export const AuthProvider = ({ children }) => {
     return user;
   };
 
-  // ── Authenticate ── ✅ used for Google OAuth callback
+  // ── Authenticate ── used for Google OAuth callback
   const authenticate = (token, user) => {
     localStorage.setItem('token', token);
     localStorage.setItem('user', JSON.stringify(user));
@@ -69,7 +69,7 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
   };
 
-  // ── Update User ── ✅ used to update global user state
+  // ── Update User ── used to update global user state
   const updateUser = (updatedUser) => {
     localStorage.setItem('user', JSON.stringify(updatedUser));
     setUser(updatedUser);
@@ -82,10 +82,10 @@ export const AuthProvider = ({ children }) => {
       register,
       authenticate,
       logout,
-      updateUser, // ✅ expose updateUser
+      updateUser,
       loading,
       isAdmin:   user?.role === 'admin',
-      isStudent: Boolean(user?.isStudent === true || user?.role === 'student' || user?.rollNo), // ✅ expose isStudent globally
+      isStudent: Boolean(user?.isStudent === true || user?.role === 'student' || user?.rollNo),
     }}>
       {children}
     </AuthContext.Provider>

@@ -80,14 +80,14 @@ export default function EligibilityChecker({ companies = [] }) {
             </div>
             <div className="d-flex flex-wrap gap-2">
               <span style={{ fontSize: '0.75rem', padding: '4px 12px', borderRadius: 20, background: '#dbeafe', color: '#1e40af', fontWeight: 600 }}>
-                📊 CGPA ≥ {result.company.eligibilityCriteria.minCGPA}
+                <i className="bi bi-bar-chart-fill me-1"></i>CGPA ≥ {result.company.eligibilityCriteria.minCGPA}
               </span>
               <span style={{ fontSize: '0.75rem', padding: '4px 12px', borderRadius: 20, background: '#dbeafe', color: '#1e40af', fontWeight: 600 }}>
-                <><i className="bi bi-exclamation-triangle-fill me-1"></i>Backlogs ≤ {result.company.eligibilityCriteria.maxBacklogs}</>
+                <i className="bi bi-exclamation-triangle-fill me-1"></i>Backlogs ≤ {result.company.eligibilityCriteria.maxBacklogs}
               </span>
               {result.company.eligibilityCriteria.branches?.map((b, i) => (
                 <span key={i} style={{ fontSize: '0.75rem', padding: '4px 12px', borderRadius: 20, background: '#dbeafe', color: '#1e40af', fontWeight: 600 }}>
-                  🏫 {b}
+                  <i className="bi bi-mortarboard-fill me-1"></i>{b}
                 </span>
               ))}
             </div>
@@ -116,7 +116,9 @@ export default function EligibilityChecker({ companies = [] }) {
           {/* Student list */}
           {result.data.length === 0 ? (
             <div className="text-center py-4" style={{ background: '#f8fafc', borderRadius: 10, border: '2px dashed #e2e8f0' }}>
-              <div style={{ fontSize: '2rem' }}>😔</div>
+              <div style={{ fontSize: '2.2rem', color: '#94a3b8' }}>
+                <i className="bi bi-person-x"></i>
+              </div>
               <p style={{ color: '#94a3b8', marginTop: 8, fontSize: '0.85rem' }}>No eligible students found for this criteria</p>
             </div>
           ) : (

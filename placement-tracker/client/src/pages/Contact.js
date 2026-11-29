@@ -10,7 +10,7 @@ const handleSubmit = async (e) => {
   setSending(true);
   try {
     await axios.post('/api/contact', form);
-    toast.success('Message sent! We will get back to you shortly 📬');
+    toast.success('Message sent! We will get back to you shortly.');
     setForm({ name:'', email:'', phone:'', subject:'', message:'' });
   } catch (err) {
     toast.error('Failed to send message');

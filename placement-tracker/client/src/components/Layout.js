@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
+import { Sun, Moon } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import NotificationBell from './NotificationBell';
@@ -213,10 +214,11 @@ export default function Layout() {
             onMouseOver={e => e.currentTarget.style.background = 'rgba(255,255,255,0.1)'}
             onMouseOut={e => e.currentTarget.style.background = 'rgba(255,255,255,0.05)'}
           >
-            <i
-              className={`bi ${isDark ? 'bi-sun-fill' : 'bi-moon-fill'}`}
-              style={{ color: isDark ? '#fbbf24' : '#818cf8', fontSize: '0.95rem' }}
-            ></i>
+            {isDark ? (
+              <Sun size={17} strokeWidth={2} style={{ color: '#fbbf24', flexShrink: 0 }} />
+            ) : (
+              <Moon size={17} strokeWidth={2} style={{ color: '#94a3b8', flexShrink: 0 }} />
+            )}
             {!collapsed && (
               <>
                 <span>{isDark ? 'Light Mode' : 'Dark Mode'}</span>

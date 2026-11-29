@@ -149,8 +149,8 @@ export default function Students() {
           <div className="col-md-2">
             <select className="form-select" value={filters.isPlaced} onChange={e=>setFilter('isPlaced',e.target.value)}>
               <option value="">All Status</option>
-              <option value="true">✓ Placed</option>
-              <option value="false">○ Unplaced</option>
+              <option value="true">Placed</option>
+              <option value="false">Unplaced</option>
             </select>
           </div>
           <div className="col-md-2">

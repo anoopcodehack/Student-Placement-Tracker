@@ -17,9 +17,9 @@ const ROLES = [
 ];
 
 const ROUNDS = [
-  { value: 'aptitude', label: '🧮 Aptitude', desc: 'Logical, quantitative & verbal' },
-  { value: 'technical', label: '💻 Technical', desc: 'DSA, CS fundamentals, coding' },
-  { value: 'hr', label: '🤝 HR Round', desc: 'Behavioral & situational questions' },
+  { value: 'aptitude', label: 'Aptitude', icon: 'bi-calculator-fill', desc: 'Logical, quantitative & verbal' },
+  { value: 'technical', label: 'Technical', icon: 'bi-code-slash', desc: 'DSA, CS fundamentals, coding' },
+  { value: 'hr', label: 'HR Round', icon: 'bi-people-fill', desc: 'Behavioral & situational questions' },
 ];
 
 export default function MockInterview({ student }) {
@@ -167,7 +167,10 @@ export default function MockInterview({ student }) {
                   textAlign: 'center'
                 }}
               >
-                <div style={{ fontSize: '1.2rem', marginBottom: 4 }}>{r.label}</div>
+                <div style={{ fontSize: '0.92rem', fontWeight: 700, marginBottom: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+                  <i className={`bi ${r.icon} text-primary`}></i>
+                  <span>{r.label}</span>
+                </div>
                 <div style={{ fontSize: '0.7rem', color: '#64748b' }}>{r.desc}</div>
               </div>
             </div>
@@ -327,7 +330,7 @@ export default function MockInterview({ student }) {
           </div>
           <div style={{ marginTop: 12, fontFamily: 'Syne,sans-serif', fontWeight: 700, fontSize: '1.1rem' }}>
             {Number(avgScore) >= 8 ? 'Excellent Performance' :
-              Number(avgScore) >= 6 ? '👍 Good Performance!' :
+              Number(avgScore) >= 6 ? 'Good Performance' :
                 Number(avgScore) >= 4 ? 'Needs Improvement' : 'Keep Practicing'}
           </div>
           {result?.overallFeedback && (

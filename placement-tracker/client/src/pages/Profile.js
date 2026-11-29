@@ -116,7 +116,7 @@ export default function Profile() {
     if (pwForm.newPassword.length < 6) return toast.error('Minimum 6 characters!');
     try {
       await axios.put('/api/profile/change-password', pwForm);
-      toast.success('Password changed! 🔒');
+      toast.success('Password updated successfully');
       setPwForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to change password');
@@ -220,7 +220,7 @@ export default function Profile() {
                   { l: 'Branch',  v: student?.branch || 'CSE', color: '#1f5c3a' },
                   { l: 'Batch',   v: student?.batch || '2025' },
                   { l: 'CGPA',    v: student?.cgpa ? `${student.cgpa}` : '—', color: cgpaColor(student?.cgpa || 0) },
-                  { l: 'Status',  v: student?.isPlaced ? '✓ Placed' : '○ Unplaced',
+                  { l: 'Status',  v: student?.isPlaced ? 'Placed' : 'Unplaced',
                     color: student?.isPlaced ? '#059669' : '#dc2626' },
                 ].map((item, i) => (
                   <div key={i} className="col-6">
@@ -268,7 +268,7 @@ export default function Profile() {
                 {/* Resume uploaded badge */}
                 {t.key === 'resume' && student?.resume && (
                   <span style={{ marginLeft: 'auto', fontSize: '0.62rem', background: '#dcfce7', color: '#166534', padding: '2px 8px', borderRadius: 10, fontWeight: 700 }}>
-                    ✓ Done
+                    <i className="bi bi-check me-1"></i>Done
                   </span>
                 )}
                 {/* Placed badge */}
@@ -627,9 +627,15 @@ export default function Profile() {
                     {pwForm.confirmPassword && (
                       <div style={{ fontSize: '0.72rem', marginTop: 5, fontWeight: 600,
                         color: pwForm.newPassword === pwForm.confirmPassword ? '#059669' : '#dc2626' }}>
-                        {pwForm.newPassword === pwForm.confirmPassword
-                          ? '✓ Passwords match'
-                          : '✗ Passwords do not match'}
+                        {pwForm.newPassword === pwForm.confirmPassword ? (
+                          <span className="d-inline-flex align-items-center gap-1">
+                            <i className="bi bi-check-circle-fill"></i> Passwords match
+                          </span>
+                        ) : (
+                          <span className="d-inline-flex align-items-center gap-1">
+                            <i className="bi bi-x-circle-fill"></i> Passwords do not match
+                          </span>
+                        )}
                       </div>
                     )}
                   </div>
