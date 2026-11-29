@@ -83,12 +83,6 @@
 //     window.location.href = `${backendUrl}/api/auth/google`;
 //   };
 
-//   const fillDemo = (role) => {
-//     setTab('login');
-//     if (role === 'admin') setForm({ email: 'admin@college.edu', password: 'admin123' });
-//     else setForm({ email: 'viewer@college.edu', password: 'viewer123' });
-//   };
-
 //   const GoogleIcon = () => (
 //     <svg width="18" height="18" viewBox="0 0 48 48">
 //       <path fill="#FFC107" d="M43.6 20H24v8h11.3C33.7 32.8 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34.1 6.5 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20c11 0 19.7-8 19.7-20 0-1.3-.1-2.7-.1-4z" />
@@ -296,24 +290,6 @@
 //                   : <><i className="bi bi-box-arrow-in-right me-2"></i>Sign In</>}
 //               </button>
 //             </form>
-
-//             <div className="mt-4 pt-3" style={{ borderTop: '1px solid #e2e8f0' }}>
-//               <p style={{ fontSize: '0.72rem', color: '#94a3b8', textAlign: 'center', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 10 }}>
-//                 Quick Demo Access
-//               </p>
-//               <div className="d-flex gap-2">
-//                 <button onClick={() => fillDemo('admin')}
-//                   className="btn btn-outline-primary btn-sm w-50"
-//                   style={{ fontSize: '0.78rem', borderRadius: 8 }}>
-//                   <i className="bi bi-shield-lock-fill me-1"></i>Admin
-//                 </button>
-//                 <button onClick={() => fillDemo('viewer')}
-//                   className="btn btn-outline-secondary btn-sm w-50"
-//                   style={{ fontSize: '0.78rem', borderRadius: 8 }}>
-//                   <i className="bi bi-eye-fill me-1"></i>Viewer
-//                 </button>
-//               </div>
-//             </div>
 //           </>
 //         ) : (
 //           <form onSubmit={handleSignup}>
@@ -425,7 +401,7 @@ import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { API_BASE_URL } from '../utils/runtimeConfig';
 import {
-  Mail, Lock, Eye, EyeOff, User, Hash, ShieldCheck, GraduationCap,
+  Mail, Lock, Eye, EyeOff, User, Hash, GraduationCap,
   CheckCircle2, XCircle, Loader2, ArrowLeft, Target, FileSearch, Mic,
   Bell, BarChart3, Send, Info,
 } from 'lucide-react';
@@ -628,12 +604,6 @@ export default function Login() {
 
   const handleGoogleLogin = () => {
     window.location.assign(`${API_BASE_URL}/api/auth/google`);
-  };
-
-  const fillDemo = (role) => {
-    setTab('login');
-    if (role === 'admin') setForm({ email: 'admin@college.edu', password: 'admin123' });
-    else setForm({ email: 'viewer@college.edu', password: 'viewer123' });
   };
 
   const passMatch = signupForm.confirmPassword && signupForm.password === signupForm.confirmPassword;
@@ -1142,28 +1112,26 @@ export default function Login() {
                 </button>
               </form>
 
-              <div style={{ marginTop: '1.4rem', paddingTop: '1.4rem', borderTop: `1px solid ${C.hairline}` }}>
-                <p style={{ fontSize: '0.68rem', color: C.muted, textAlign: 'center', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 10, fontWeight: 600 }}>
-                  Quick demo access
-                </p>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                  <button type="button" onClick={() => fillDemo('admin')} className="pt-demo-btn" style={{
-                    padding: '9px', borderRadius: 6, border: `1.5px solid ${C.green}55`, background: `${C.green}0f`,
-                    color: C.green, fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-                  }}>
-                    <ShieldCheck size={14} /> Admin Demo
+              <div style={{ marginTop: '1.4rem', paddingTop: '1.2rem', borderTop: `1px solid ${C.hairline}` }}>
+                <p style={{ fontSize: '0.78rem', color: C.muted, textAlign: 'center', margin: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+                  <GraduationCap size={15} /> Student?{' '}
+                  <button
+                    type="button"
+                    onClick={() => setTab('signup')}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      color: C.green,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      padding: 0,
+                      fontFamily: body,
+                      fontSize: '0.78rem',
+                      textDecoration: 'underline',
+                    }}
+                  >
+                    Sign up with your roll number
                   </button>
-                  <button type="button" onClick={() => fillDemo('viewer')} className="pt-demo-btn" style={{
-                    padding: '9px', borderRadius: 6, border: `1.5px solid ${C.hairline}`, background: C.paperDeep,
-                    color: C.muted, fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-                  }}>
-                    <Eye size={14} /> Viewer Demo
-                  </button>
-                </div>
-                <p style={{ fontSize: '0.7rem', color: C.muted, textAlign: 'center', marginTop: 12, marginBottom: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5 }}>
-                  <GraduationCap size={13} /> Student? Sign up with your roll number
                 </p>
               </div>
             </>
