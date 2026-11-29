@@ -7,7 +7,12 @@
     "start": "node index.js",
     "dev": "nodemon index.js",
     "seed": "node seed/seed.js",
-    "test": "node tests/fullFlowTest.js"
+    "test:unit": "node tests/unitRunner.js",
+    "test:coverage": "node tests/unitCoverage.js",
+    "test:perf": "node --test tests/performance/loadBenchmark.test.js",
+    "test:security": "node --test tests/security/securityPenTest.test.js",
+    "test:integration": "node tests/fullFlowTest.js",
+    "test": "npm run test:unit && npm run test:integration"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
