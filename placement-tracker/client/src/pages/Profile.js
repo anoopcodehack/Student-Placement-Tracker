@@ -1,6 +1,6 @@
 
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import axios from 'axios';
 import { toast } from 'react-toastify';
 import { useAuth } from '../context/AuthContext';
@@ -10,8 +10,16 @@ import { API_BASE_URL } from '../utils/runtimeConfig';
 
 const cgpaColor = c => c >= 8 ? '#059669' : c >= 6 ? '#d97706' : '#dc2626';
 
+const getAvatarUrl = (img) => {
+  if (!img) return null;
+  if (img.startsWith('http://') || img.startsWith('https://') || img.startsWith('data:')) return img;
+  const base = API_BASE_URL || '';
+  return `${base}${img.startsWith('/') ? '' : '/'}${img}`;
+};
+
 export default function Profile() {
   const { user, updateUser } = useAuth();
+  const fileInputRef = useRef(null);
   const [profile, setProfile]   = useState(null);
   const [student, setStudent]   = useState(null);
   const [loading, setLoading]   = useState(true);
@@ -74,12 +82,25 @@ export default function Profile() {
     } finally { setUploading(false); }
   };
 
+  const triggerFileInput = () => {
+    if (fileInputRef.current && !avatarUploading) {
+      fileInputRef.current.click();
+    }
+  };
+
   const handleAvatarUpload = async (e) => {
-    const file = e.target.files[0];
-    e.target.value = '';
+    const file = e.target.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith('image/')) return toast.error('Please choose an image file');
-    if (file.size > 2 * 1024 * 1024) return toast.error('Image too large! Max 2MB');
+    if (!file.type.startsWith('image/')) {
+      toast.error('Please choose a valid image file (PNG, JPG, JPEG, WEBP)');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Image is too large! Max 5MB allowed');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
 
     const formData = new FormData();
     formData.append('avatar', file);
@@ -91,10 +112,13 @@ export default function Profile() {
       const nextProfile = { ...profile, profileImage: res.data.avatarUrl };
       setProfile(nextProfile);
       updateUser({ ...user, profileImage: res.data.avatarUrl });
-      toast.success('Profile image updated!');
+      toast.success('Profile photo updated successfully!');
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Image upload failed');
-    } finally { setAvatarUploading(false); }
+      toast.error(err.response?.data?.message || 'Image upload failed. Please try again.');
+    } finally {
+      setAvatarUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
   };
 
   const handleAvatarRemove = async () => {
@@ -107,7 +131,10 @@ export default function Profile() {
       toast.success('Profile image removed');
     } catch (err) {
       toast.error(err.response?.data?.message || 'Could not remove image');
-    } finally { setAvatarUploading(false); }
+    } finally {
+      setAvatarUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
   };
 
   // ── Change password ──
@@ -179,34 +206,88 @@ export default function Profile() {
 
           {/* Avatar card */}
           <div className="form-card text-center mb-3">
+            {/* Standalone hidden file input */}
+            <input
+              ref={fileInputRef}
+              id="profile-image-upload"
+              type="file"
+              accept="image/png,image/jpeg,image/jpg,image/webp"
+              onChange={handleAvatarUpload}
+              disabled={avatarUploading}
+              style={{ display: 'none' }}
+            />
+
             <div style={{ position: 'relative', width: 96, height: 96, margin: '0 auto 1rem' }}>
-              <div style={{
-                width: 96, height: 96, borderRadius: '50%', overflow: 'hidden',
-                background: 'linear-gradient(135deg,#1f5c3a,#9fe6be)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: '2rem', fontWeight: 800, color: '#fff', fontFamily: 'Syne,sans-serif',
-                boxShadow: '0 8px 24px rgba(31,92,58,0.22)', border: '3px solid #fff',
-              }}>
-                {profile?.profileImage ? (
-                  <img src={`${API_BASE_URL}${profile.profileImage}`} alt="Profile" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              <div
+                onClick={triggerFileInput}
+                title="Click to choose a photo"
+                style={{
+                  width: 96, height: 96, borderRadius: '50%', overflow: 'hidden',
+                  background: 'linear-gradient(135deg,#1f5c3a,#9fe6be)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  fontSize: '2rem', fontWeight: 800, color: '#fff', fontFamily: 'Syne,sans-serif',
+                  boxShadow: '0 8px 24px rgba(31,92,58,0.22)', border: '3px solid #fff',
+                  cursor: avatarUploading ? 'wait' : 'pointer',
+                  transition: 'transform 0.2s ease',
+                }}
+                onMouseOver={e => { if (!avatarUploading) e.currentTarget.style.transform = 'scale(1.04)'; }}
+                onMouseOut={e => { e.currentTarget.style.transform = 'scale(1)'; }}
+              >
+                {avatarUploading ? (
+                  <span className="spinner-border spinner-border-sm text-light" style={{ width: '1.8rem', height: '1.8rem' }} />
+                ) : profile?.profileImage ? (
+                  <img
+                    src={getAvatarUrl(profile.profileImage)}
+                    alt="Profile"
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                    onError={(e) => { e.target.style.display = 'none'; }}
+                  />
                 ) : initials}
               </div>
-              <label htmlFor="profile-image-upload" title="Change profile image" style={{
-                position: 'absolute', right: -2, bottom: -2, width: 30, height: 30,
-                borderRadius: '50%', background: '#1f5c3a', color: '#fff',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                cursor: avatarUploading ? 'wait' : 'pointer', border: '3px solid #fff',
-              }}>
-                <i className={avatarUploading ? 'bi bi-arrow-repeat' : 'bi bi-camera-fill'}></i>
-                <input id="profile-image-upload" type="file" accept="image/png,image/jpeg,image/webp" onChange={handleAvatarUpload} disabled={avatarUploading} style={{ display: 'none' }} />
-              </label>
+
+              {/* Floating camera action button on bottom-right of avatar circle */}
+              <button
+                type="button"
+                onClick={triggerFileInput}
+                disabled={avatarUploading}
+                title="Upload photo"
+                style={{
+                  position: 'absolute', right: -2, bottom: -2, width: 32, height: 32,
+                  borderRadius: '50%', background: '#1f5c3a', color: '#fff',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  cursor: avatarUploading ? 'wait' : 'pointer', border: '3px solid #fff',
+                  boxShadow: '0 2px 8px rgba(0,0,0,0.18)', padding: 0,
+                  transition: 'transform 0.15s ease',
+                }}
+                onMouseOver={e => { if (!avatarUploading) e.currentTarget.style.transform = 'scale(1.1)'; }}
+                onMouseOut={e => { e.currentTarget.style.transform = 'scale(1)'; }}
+              >
+                <i className={avatarUploading ? 'bi bi-arrow-repeat spinner-border spinner-border-sm' : 'bi bi-camera-fill'} style={{ fontSize: '0.85rem' }}></i>
+              </button>
             </div>
+
             <div className="d-flex justify-content-center gap-2 mb-3">
-              <label htmlFor="profile-image-upload" className="btn btn-sm btn-outline-primary" style={{ cursor: avatarUploading ? 'wait' : 'pointer' }}>
-                <i className="bi bi-camera me-1"></i>{profile?.profileImage ? 'Change photo' : 'Add photo'}
-              </label>
+              <button
+                type="button"
+                onClick={triggerFileInput}
+                className="btn btn-sm btn-outline-primary"
+                disabled={avatarUploading}
+                style={{ cursor: avatarUploading ? 'wait' : 'pointer', borderRadius: 20, padding: '5px 16px', fontWeight: 600 }}
+              >
+                {avatarUploading ? (
+                  <><span className="spinner-border spinner-border-sm me-1" />Uploading...</>
+                ) : (
+                  <><i className="bi bi-camera me-1"></i>{profile?.profileImage ? 'Change photo' : 'Add photo'}</>
+                )}
+              </button>
               {profile?.profileImage && (
-                <button type="button" className="btn btn-sm btn-outline-danger" onClick={handleAvatarRemove} disabled={avatarUploading}>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-danger"
+                  onClick={handleAvatarRemove}
+                  disabled={avatarUploading}
+                  style={{ borderRadius: 20, padding: '5px 14px' }}
+                >
                   <i className="bi bi-trash3 me-1"></i>Remove
                 </button>
               )}

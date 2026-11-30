@@ -1,6 +1,7 @@
 
 const express = require('express');
 const cors = require('cors');
+const path = require('path');
 const http = require('http');                          // ← ADD
 const { Server } = require('socket.io');              // ← ADD
 const { emitNotification } = require('./socket/socketHandler'); // ← ADD
@@ -42,7 +43,7 @@ io.on('connection', (socket) => {
   });
 });
 
-app.use('/uploads', express.static('uploads'));
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // Middleware
 app.use(cors({

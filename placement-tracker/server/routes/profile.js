@@ -8,9 +8,15 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 
+// Ensure upload directories exist
+const resumesDir = path.join(__dirname, '../uploads/resumes');
+const profileDir = path.join(__dirname, '../uploads/profile');
+if (!fs.existsSync(resumesDir)) fs.mkdirSync(resumesDir, { recursive: true });
+if (!fs.existsSync(profileDir)) fs.mkdirSync(profileDir, { recursive: true });
+
 // Multer config for resume upload
 const storage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, 'uploads/resumes/'),
+  destination: (req, file, cb) => cb(null, resumesDir),
   filename: (req, file, cb) => {
     cb(null, `resume_${req.user._id}_${Date.now()}${path.extname(file.originalname)}`);
   }
@@ -21,11 +27,11 @@ const upload = multer({
     if (file.mimetype === 'application/pdf') cb(null, true);
     else cb(new Error('Only PDF allowed!'), false);
   },
-  limits: { fileSize: 5 * 1024 * 1024 } // 5MB max
+  limits: { fileSize: 10 * 1024 * 1024 } // 10MB max
 });
 
 const imageStorage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, 'uploads/profile/'),
+  destination: (req, file, cb) => cb(null, profileDir),
   filename: (req, file, cb) => {
     cb(null, `profile_${req.user._id}_${Date.now()}${path.extname(file.originalname).toLowerCase()}`);
   }
@@ -34,9 +40,9 @@ const uploadProfileImage = multer({
   storage: imageStorage,
   fileFilter: (req, file, cb) => {
     if (file.mimetype.startsWith('image/')) cb(null, true);
-    else cb(new Error('Only image files allowed!'), false);
+    else cb(new Error('Only image files (PNG, JPG, WEBP) allowed!'), false);
   },
-  limits: { fileSize: 2 * 1024 * 1024 }
+  limits: { fileSize: 5 * 1024 * 1024 } // 5MB max for modern photos
 });
 
 // GET /api/profile — get my profile
@@ -103,15 +109,20 @@ router.post('/resume', protect, upload.single('resume'), async (req, res) => {
 });
 
 // POST /api/profile/avatar - upload profile image
-router.post('/avatar', protect, uploadProfileImage.single('avatar'), async (req, res) => {
-  try {
-    if (!req.file) return res.status(400).json({ success: false, message: 'No image uploaded' });
-    const avatarUrl = `/uploads/profile/${req.file.filename}`;
-    await User.findByIdAndUpdate(req.user._id, { profileImage: avatarUrl });
-    res.json({ success: true, avatarUrl, message: 'Profile image updated!' });
-  } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
-  }
+router.post('/avatar', protect, (req, res) => {
+  uploadProfileImage.single('avatar')(req, res, async (err) => {
+    if (err) {
+      return res.status(400).json({ success: false, message: err.message || 'Image upload failed' });
+    }
+    try {
+      if (!req.file) return res.status(400).json({ success: false, message: 'No image uploaded' });
+      const avatarUrl = `/uploads/profile/${req.file.filename}`;
+      await User.findByIdAndUpdate(req.user._id, { profileImage: avatarUrl });
+      res.json({ success: true, avatarUrl, message: 'Profile image updated!' });
+    } catch (dbErr) {
+      res.status(500).json({ success: false, message: dbErr.message });
+    }
+  });
 });
 
 // DELETE /api/profile/avatar - remove profile image

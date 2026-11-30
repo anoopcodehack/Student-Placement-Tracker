@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { toast } from 'react-toastify';
 import { useAuth } from '../context/AuthContext';
+import ConfirmModal from '../components/ConfirmModal';
 
 const DIFFICULTY_COLORS = {
   Easy:   { bg: '#dcfce7', color: '#166534' },
@@ -37,6 +38,7 @@ export default function Interviews() {
   const [submitting, setSubmitting] = useState(false);
   const [expandedId, setExpandedId] = useState(null);
   const [filterCompany, setFilterCompany] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState(null);
 
   const isStudent = user?.isStudent;
 
@@ -96,11 +98,12 @@ export default function Interviews() {
     } catch { toast.error('Failed to like'); }
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Delete this experience?')) return;
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
     try {
-      await axios.delete(`/api/interviews/${id}`);
-      toast.success('Deleted');
+      await axios.delete(`/api/interviews/${deleteTarget}`);
+      toast.success('Experience deleted successfully');
+      setDeleteTarget(null);
       fetchInterviews();
     } catch (err) { toast.error(err.response?.data?.message || 'Delete failed'); }
   };
@@ -423,7 +426,7 @@ export default function Interviews() {
                           <button
                             className="btn btn-sm btn-outline-danger"
                             style={{ fontSize: '0.75rem' }}
-                            onClick={(e) => { e.stopPropagation(); handleDelete(exp._id); }}>
+                            onClick={(e) => { e.stopPropagation(); setDeleteTarget(exp._id); }}>
                             <i className="bi bi-trash"></i>
                           </button>
                         )}
@@ -436,6 +439,14 @@ export default function Interviews() {
           })}
         </div>
       )}
+
+      <ConfirmModal
+        show={!!deleteTarget}
+        title="Delete Interview Experience"
+        message="Are you sure you want to delete this interview experience?"
+        onConfirm={handleDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

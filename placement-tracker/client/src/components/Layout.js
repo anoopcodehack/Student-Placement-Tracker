@@ -9,6 +9,13 @@ import NotificationBell from './NotificationBell';
 import NAACReportModal from './NAACReportModal';
 import { API_BASE_URL } from '../utils/runtimeConfig';
 
+const getAvatarUrl = (img) => {
+  if (!img) return null;
+  if (img.startsWith('http://') || img.startsWith('https://') || img.startsWith('data:')) return img;
+  const base = API_BASE_URL || '';
+  return `${base}${img.startsWith('/') ? '' : '/'}${img}`;
+};
+
 const mainNav = [
   { to: '/', icon: 'bi-speedometer2', label: 'Dashboard', end: true },
   { to: '/drives', icon: 'bi-clipboard-check-fill', label: 'Campus Drives' },
@@ -71,9 +78,10 @@ export default function Layout() {
           >
             {user?.profileImage ? (
               <img
-                src={`${API_BASE_URL}${user.profileImage}`}
+                src={getAvatarUrl(user.profileImage)}
                 alt="Profile"
                 style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }}
+                onError={(e) => { e.target.style.display = 'none'; }}
               />
             ) : initials}
           </div>
@@ -248,9 +256,10 @@ export default function Layout() {
             >
               {user?.profileImage ? (
                 <img
-                  src={`${API_BASE_URL}${user.profileImage}`}
+                  src={getAvatarUrl(user.profileImage)}
                   alt="Profile"
                   style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }}
+                  onError={(e) => { e.target.style.display = 'none'; }}
                 />
               ) : initials}
             </div>
