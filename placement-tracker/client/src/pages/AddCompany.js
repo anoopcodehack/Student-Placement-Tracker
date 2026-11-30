@@ -13,6 +13,8 @@ export default function AddCompany() {
     visitDate:'', roles:'',
     packageRange:{ min:'', max:'' },
     eligibilityCriteria:{ minCGPA:6.0, maxBacklogs:0, branches:[] },
+    isFlashDrive: false,
+    maxSlots: '',
   });
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
@@ -29,7 +31,12 @@ export default function AddCompany() {
     e.preventDefault();
     setLoading(true);
     try {
-      const payload = { ...form, roles: form.roles.split(',').map(r=>r.trim()).filter(Boolean) };
+      const payload = {
+        ...form,
+        roles: form.roles.split(',').map(r=>r.trim()).filter(Boolean),
+        isFlashDrive: form.isFlashDrive,
+        maxSlots: form.isFlashDrive ? (parseInt(form.maxSlots, 10) || 0) : 0,
+      };
       await axios.post('/api/companies', payload);
       toast.success('Company added!');
       navigate('/companies');
@@ -115,6 +122,58 @@ export default function AddCompany() {
                     value={form.description} onChange={e=>setForm({...form,description:e.target.value})} />
                 </div>
               </div>
+            </div>
+
+            {/* High-Concurrency Flash Drive Configuration */}
+            <div className="form-card mb-3" style={{ background: '#fdfbf7', border: '1px solid #fed7aa' }}>
+              <div className="d-flex align-items-center justify-content-between">
+                <div>
+                  <h6 style={{ fontFamily: 'Syne,sans-serif', fontWeight: 700, margin: 0, color: '#9a3412' }}>
+                    <i className="bi bi-lightning-charge-fill text-warning me-2"></i>
+                    High-Concurrency Flash Drive Engine
+                  </h6>
+                  <p style={{ margin: '4px 0 0', fontSize: '0.78rem', color: '#7c2d12' }}>
+                    Enforce strict atomic slot limits with fair-share queueing for high-demand drives (e.g. Google, Microsoft).
+                  </p>
+                </div>
+                <div className="form-check form-switch ms-3">
+                  <input
+                    className="form-check-input"
+                    type="checkbox"
+                    id="flashDriveToggle"
+                    style={{ cursor: 'pointer', width: '2.5rem', height: '1.25rem' }}
+                    checked={form.isFlashDrive}
+                    onChange={e => setForm({ ...form, isFlashDrive: e.target.checked })}
+                  />
+                </div>
+              </div>
+
+              {form.isFlashDrive && (
+                <div className="mt-3 pt-3 border-top" style={{ borderColor: '#fed7aa' }}>
+                  <div className="row g-2 align-items-center">
+                    <div className="col-md-6">
+                      <label className="form-label fw-bold" style={{ fontSize: '0.8rem', color: '#9a3412' }}>
+                        Maximum Application Slots *
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        className="form-control"
+                        placeholder="e.g. 50, 100, 200"
+                        value={form.maxSlots}
+                        onChange={e => setForm({ ...form, maxSlots: e.target.value })}
+                        required={form.isFlashDrive}
+                      />
+                    </div>
+                    <div className="col-md-6">
+                      <div className="p-2 rounded bg-white border" style={{ fontSize: '0.74rem', color: '#64748b' }}>
+                        <i className="bi bi-shield-check text-success me-1"></i>
+                        <strong>Atomic Lock Guarantee:</strong> MongoDB atomic conditional increment ensures zero overbooking even if hundreds click simultaneously.
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 

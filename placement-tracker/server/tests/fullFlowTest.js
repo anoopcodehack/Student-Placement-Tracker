@@ -247,6 +247,53 @@ async function runEnterpriseTestSuite() {
     if (postWithdrawCount !== 0) throw new Error('Application was not withdrawn');
     pass('Application Withdrawal Lifecycle Verified', `Active applicants remaining: ${postWithdrawCount}`);
 
+    // ── High-Concurrency Flash Drive Atomic Slot Reservation under Race Conditions ──
+    const flashCompany = await Company.create({
+      name: 'Google Cloud Flash Drive',
+      isFlashDrive: true,
+      maxSlots: 3, // strictly 3 slots
+      registeredCount: 0,
+      eligibilityCriteria: { minCGPA: 7.0, maxBacklogs: 0, branches: ['CSE'] },
+    });
+
+    const { reserveDriveSlot, releaseDriveSlot } = require('../utils/flashDriveEngine');
+
+    // Simulate 10 students applying concurrently using Promise.all()
+    const concurrentAttempts = await Promise.all([
+      reserveDriveSlot(flashCompany._id),
+      reserveDriveSlot(flashCompany._id),
+      reserveDriveSlot(flashCompany._id),
+      reserveDriveSlot(flashCompany._id),
+      reserveDriveSlot(flashCompany._id),
+      reserveDriveSlot(flashCompany._id),
+      reserveDriveSlot(flashCompany._id),
+      reserveDriveSlot(flashCompany._id),
+      reserveDriveSlot(flashCompany._id),
+      reserveDriveSlot(flashCompany._id),
+    ]);
+
+    const successes = concurrentAttempts.filter(r => r.success);
+    const rejectedDueToFull = concurrentAttempts.filter(r => !r.success && r.status === 409);
+
+    if (successes.length !== 3) {
+      throw new Error(`Expected exactly 3 slots claimed, but got ${successes.length}`);
+    }
+    if (rejectedDueToFull.length !== 7) {
+      throw new Error(`Expected exactly 7 rejected with 409 Conflict, but got ${rejectedDueToFull.length}`);
+    }
+
+    const updatedFlashCompany = await Company.findById(flashCompany._id);
+    if (updatedFlashCompany.registeredCount !== 3) {
+      throw new Error(`DB registeredCount mismatch: expected 3, got ${updatedFlashCompany.registeredCount}`);
+    }
+    pass('Flash Drive Concurrency Stress Verified', '10 parallel race requests -> exactly 3 claimed, 7 blocked with 409, 0 oversubscription');
+
+    // Test Atomic Release on cancellation
+    await releaseDriveSlot(flashCompany._id);
+    const postRelease = await Company.findById(flashCompany._id);
+    if (postRelease.registeredCount !== 2) throw new Error('Slot release failed');
+    pass('Flash Drive Slot Release Verified', `Slot freed, registeredCount: ${postRelease.registeredCount} / 3`);
+
     // ── STEP 5: Company Prep Hub & Question Bank Flow ──
     console.log(`\n${colors.bright}[5/7] Testing Company Prep Hub & Question Bank Engine...${colors.reset}`);
 

@@ -42,6 +42,11 @@ const driveApplicationSchema = new mongoose.Schema({
     type: String,
     default: '',
   },
+  idempotencyKey: {
+    type: String,
+    default: '',
+    index: true,
+  },
 }, { timestamps: true });
 
 // Prevent duplicate applications by same student for same company drive

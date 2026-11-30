@@ -8,6 +8,12 @@ const { protect } = require('../middleware/auth');
 const { ensureStudentForUser } = require('../utils/studentHelper');
 const { emitNotification } = require('../socket/socketHandler');
 const { evaluateEligibility } = require('../utils/eligibilityHelper');
+const {
+  flashLimiter,
+  idempotencyManager,
+  reserveDriveSlot,
+  releaseDriveSlot,
+} = require('../utils/flashDriveEngine');
 
 // ── GET /api/applications/drives — list all company drives with eligibility & application state
 router.get('/drives', protect, async (req, res) => {
@@ -45,7 +51,7 @@ router.get('/drives', protect, async (req, res) => {
 
     const drives = companies.map(company => {
       const companyId = company._id.toString();
-      const applicantsCount = countsMap[companyId] || 0;
+      const currentCount = Math.max(countsMap[companyId] || 0, company.registeredCount || 0);
       const application = studentApplicationsMap[companyId] || null;
       const hasApplied = Boolean(application);
 
@@ -53,6 +59,11 @@ router.get('/drives', protect, async (req, res) => {
       if (student) {
         eligibility = evaluateEligibility(student, company);
       }
+
+      const isFlash = Boolean(company.isFlashDrive);
+      const maxSlots = company.maxSlots || 0;
+      const isSlotFull = Boolean(isFlash && maxSlots > 0 && currentCount >= maxSlots);
+      const slotsRemaining = isFlash && maxSlots > 0 ? Math.max(0, maxSlots - currentCount) : null;
 
       return {
         _id: company._id,
@@ -66,11 +77,19 @@ router.get('/drives', protect, async (req, res) => {
         packageRange: company.packageRange || {},
         eligibilityCriteria: company.eligibilityCriteria || { minCGPA: 6.0, maxBacklogs: 0, branches: [] },
         description: company.description || '',
-        applicantsCount,
+        applicantsCount: currentCount,
         hasApplied,
         application,
         isEligible: eligibility.isEligible,
         eligibilityChecks: eligibility.checks,
+        // High-Concurrency Flash Drive Parameters
+        isFlashDrive: isFlash,
+        maxSlots,
+        registeredCount: currentCount,
+        slotsRemaining,
+        isSlotFull,
+        flashRegistrationStart: company.flashRegistrationStart,
+        flashRegistrationEnd: company.flashRegistrationEnd,
       };
     });
 
@@ -95,10 +114,33 @@ router.get('/drives', protect, async (req, res) => {
   }
 });
 
-// ── POST /api/applications/apply/:companyId — 1-click apply for a drive
+// ── POST /api/applications/apply/:companyId — 1-click apply for a drive (with High-Concurrency Flash Engine)
 router.post('/apply/:companyId', protect, async (req, res) => {
   try {
     const { companyId } = req.params;
+
+    // 1. Rate Limiting (Token Bucket anti-bot throttle)
+    const rateKey = req.user._id.toString();
+    const rateCheck = flashLimiter.isAllowed(rateKey);
+    if (!rateCheck.allowed) {
+      return res.status(429).json({
+        success: false,
+        message: `Too many rapid requests. Rate limit exceeded. Please wait ${rateCheck.retryAfterSeconds}s before retrying.`,
+        retryAfterSeconds: rateCheck.retryAfterSeconds,
+      });
+    }
+
+    // 2. Idempotency Key validation
+    const idempotencyKey = req.headers['x-idempotency-key'] || req.headers['idempotency-key'] || '';
+    if (idempotencyKey) {
+      const cached = idempotencyManager.get(`${rateKey}:${idempotencyKey}`);
+      if (cached) {
+        return res.status(200).json({
+          ...cached,
+          isIdempotentReplay: true,
+        });
+      }
+    }
 
     const company = await Company.findById(companyId);
     if (!company) {
@@ -133,18 +175,36 @@ router.post('/apply/:companyId', protect, async (req, res) => {
       });
     }
 
-    // Create application
-    const application = await DriveApplication.create({
-      company: company._id,
-      student: student._id,
-      user: req.user._id,
-      status: 'applied',
-      appliedAt: new Date(),
-      resumeSnapshot: student.resume || '',
-      cgpaSnapshot: student.cgpa,
-      branchSnapshot: student.branch,
-      backlogsSnapshot: student.backlogs,
-    });
+    // 3. Atomic Conditional Slot Reservation (guarantees zero race conditions)
+    const slotReservation = await reserveDriveSlot(company._id);
+    if (!slotReservation.success) {
+      return res.status(slotReservation.status || 409).json({
+        success: false,
+        message: slotReservation.message,
+        isSlotFull: slotReservation.isSlotFull || false,
+      });
+    }
+
+    // 4. Create application snapshot
+    let application;
+    try {
+      application = await DriveApplication.create({
+        company: company._id,
+        student: student._id,
+        user: req.user._id,
+        status: 'applied',
+        appliedAt: new Date(),
+        resumeSnapshot: student.resume || '',
+        cgpaSnapshot: student.cgpa,
+        branchSnapshot: student.branch,
+        backlogsSnapshot: student.backlogs,
+        idempotencyKey: idempotencyKey || '',
+      });
+    } catch (createErr) {
+      // Atomic Rollback of slot on DB creation error
+      await releaseDriveSlot(company._id);
+      throw createErr;
+    }
 
     // Real-time socket notification
     const io = req.app.get('io');
@@ -156,18 +216,27 @@ router.post('/apply/:companyId', protect, async (req, res) => {
       });
     }
 
-    res.status(201).json({
+    const responsePayload = {
       success: true,
       message: `Successfully registered for ${company.name} placement drive!`,
-      data: application
-    });
+      data: application,
+      slotsRemaining: slotReservation.slotsRemaining,
+      registeredCount: slotReservation.registeredCount,
+      isFlashDrive: slotReservation.isFlashDrive,
+    };
+
+    if (idempotencyKey) {
+      idempotencyManager.set(`${rateKey}:${idempotencyKey}`, responsePayload);
+    }
+
+    res.status(201).json(responsePayload);
 
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
 });
 
-// ── DELETE /api/applications/withdraw/:companyId — withdraw an application
+// ── DELETE /api/applications/withdraw/:companyId — withdraw an application (releases reserved slot atomically)
 router.delete('/withdraw/:companyId', protect, async (req, res) => {
   try {
     const { companyId } = req.params;
@@ -191,7 +260,10 @@ router.delete('/withdraw/:companyId', protect, async (req, res) => {
 
     await DriveApplication.findByIdAndDelete(app._id);
 
-    res.json({ success: true, message: 'Application withdrawn successfully' });
+    // Release slot atomically so other waiting students can claim it
+    await releaseDriveSlot(companyId);
+
+    res.json({ success: true, message: 'Application withdrawn and slot released successfully' });
 
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });

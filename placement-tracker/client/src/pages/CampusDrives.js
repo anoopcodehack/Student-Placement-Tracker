@@ -65,16 +65,26 @@ export default function CampusDrives() {
 
   const isStudent = !isAdmin && (user?.isStudent || user?.role === 'student' || Boolean(studentInfo));
 
-  // 1-Click Apply Handler
+  // 1-Click Apply Handler with High-Concurrency Idempotency Key
   const handleApply = async (companyId, companyName) => {
     setApplyingId(companyId);
     try {
-      const res = await axios.post(`/api/applications/apply/${companyId}`);
+      const idempotencyKey = `flash-${companyId}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      const res = await axios.post(`/api/applications/apply/${companyId}`, {}, {
+        headers: { 'X-Idempotency-Key': idempotencyKey }
+      });
       toast.success(res.data.message || `Registered successfully for ${companyName}!`);
       // Refresh drives list
       await fetchDrives();
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to submit application');
+      if (err.response?.status === 409) {
+        toast.warning(err.response?.data?.message || 'Drive capacity full! Slots have been claimed.');
+      } else if (err.response?.status === 429) {
+        toast.warning(err.response?.data?.message || 'Rate limit exceeded. Please wait a moment.');
+      } else {
+        toast.error(err.response?.data?.message || 'Failed to submit application');
+      }
+      await fetchDrives();
     } finally {
       setApplyingId(null);
     }
@@ -497,6 +507,21 @@ export default function CampusDrives() {
                             {new Date(drive.visitDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
                           </span>
                         )}
+                        {drive.isFlashDrive && drive.maxSlots > 0 && (
+                          <span
+                            className="badge border"
+                            style={{
+                              backgroundColor: '#fffbeb',
+                              color: '#b45309',
+                              borderColor: '#fde68a',
+                              fontWeight: 700,
+                              fontSize: '0.72rem'
+                            }}
+                          >
+                            <i className="bi bi-lightning-charge-fill text-warning me-1"></i>
+                            Flash Drive ({drive.registeredCount || 0}/{drive.maxSlots} Slots)
+                          </span>
+                        )}
                       </div>
 
                       {/* Roles */}
@@ -530,6 +555,30 @@ export default function CampusDrives() {
                           </div>
                         )}
                       </div>
+
+                      {/* Flash Drive Slot Capacity Progress */}
+                      {drive.isFlashDrive && drive.maxSlots > 0 && (
+                        <div className="mt-2" style={{ maxWidth: 280 }}>
+                          <div className="d-flex justify-content-between text-muted" style={{ fontSize: '0.72rem', fontWeight: 600 }}>
+                            <span>
+                              <i className="bi bi-speedometer2 me-1"></i>
+                              {drive.isSlotFull ? (
+                                <span className="text-danger fw-bold">Capacity Reached (0 slots left)</span>
+                              ) : (
+                                <span>{drive.slotsRemaining} of {drive.maxSlots} slots remaining</span>
+                              )}
+                            </span>
+                            <span>{Math.round(((drive.registeredCount || 0) / drive.maxSlots) * 100)}%</span>
+                          </div>
+                          <div className="progress mt-1" style={{ height: 6, borderRadius: 999, background: '#e2e8f0' }}>
+                            <div
+                              className={`progress-bar ${drive.isSlotFull ? 'bg-danger' : ((drive.registeredCount || 0) / drive.maxSlots > 0.8 ? 'bg-warning' : 'bg-success')}`}
+                              role="progressbar"
+                              style={{ width: `${Math.min(100, Math.round(((drive.registeredCount || 0) / drive.maxSlots) * 100))}%` }}
+                            ></div>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -538,6 +587,10 @@ export default function CampusDrives() {
                     {drive.hasApplied ? (
                       <span className="badge px-3 py-2 text-white d-inline-flex align-items-center gap-1 shadow-sm" style={{ background: '#1F5C3A', fontSize: '0.82rem' }}>
                         <i className="bi bi-check-circle-fill"></i> Registered
+                      </span>
+                    ) : drive.isSlotFull ? (
+                      <span className="badge px-3 py-2 bg-danger-subtle text-danger border border-danger-subtle d-inline-flex align-items-center gap-1" style={{ fontSize: '0.82rem' }}>
+                        <i className="bi bi-slash-circle-fill"></i> Slots Full
                       </span>
                     ) : drive.isEligible ? (
                       <span className="badge px-3 py-2 bg-success-subtle text-success border border-success-subtle d-inline-flex align-items-center gap-1" style={{ fontSize: '0.82rem' }}>
@@ -703,6 +756,15 @@ export default function CampusDrives() {
                           >
                             <i className="bi bi-x-circle"></i> Withdraw Application
                           </button>
+                        ) : drive.isSlotFull ? (
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1 px-3"
+                            disabled
+                            title="Flash registration full: All available slots have been claimed"
+                          >
+                            <i className="bi bi-slash-circle"></i> Slots Full
+                          </button>
                         ) : drive.isEligible ? (
                           <button
                             type="button"
@@ -714,7 +776,7 @@ export default function CampusDrives() {
                             {applyingId === drive._id ? (
                               <>
                                 <span className="spinner-border spinner-border-sm me-1" role="status"></span>
-                                Registering...
+                                Claiming Slot...
                               </>
                             ) : (
                               <>
