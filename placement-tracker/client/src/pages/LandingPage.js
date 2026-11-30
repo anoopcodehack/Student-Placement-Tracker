@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import {
   FileSearch, Mic, Bell, BarChart3, ShieldCheck, CalendarDays,
-  ArrowUpRight, Menu, X,
+  ArrowUpRight, Menu, X, ChevronRight,
 } from "lucide-react";
 
 const PUBLIC_AERIAL_IMG = "/collegeaerial.webp";
@@ -1057,40 +1057,61 @@ export default function LandingPage() {
             <p style={{ fontSize: "0.82rem", color: C.mutedOnDark, lineHeight: 1.7, marginBottom: 18 }}>
               PlaceTrack · Sahyadri College of Engineering &amp; Management, Mangaluru.
             </p>
-            <div style={{ display: "grid", gap: 8, fontSize: "0.82rem", color: C.mutedOnDark, lineHeight: 1.5 }}>
-              <a href="tel:+918023456789" style={{ color: "inherit" }}>+91 80 2345 6789 / 6790</a>
-              <a href="mailto:placements@college.edu" style={{ color: "inherit" }}>placements@college.edu</a>
-              <span>Campus Placement Cell, Adyar, Mangaluru, Karnataka, India - 575007</span>
+            <div style={{ display: "grid", gap: 10, fontSize: "0.82rem", color: C.mutedOnDark, lineHeight: 1.5 }}>
+              <a href="tel:+918023456789" className="pt-footer-contact-item">
+                <span className="pt-link-arrow"><ChevronRight size={12} strokeWidth={2.5} /></span>
+                <span>+91 80 2345 6789 / 6790</span>
+              </a>
+              <a href="mailto:placements@college.edu" className="pt-footer-contact-item">
+                <span className="pt-link-arrow"><ChevronRight size={12} strokeWidth={2.5} /></span>
+                <span>placements@college.edu</span>
+              </a>
+              <span className="pt-footer-contact-item" style={{ cursor: "default" }}>
+                <span>Campus Placement Cell, Adyar, Mangaluru, Karnataka, India - 575007</span>
+              </span>
             </div>
           </div>
 
           <div style={{ display: "flex", gap: 56, flexWrap: "wrap" }}>
             <div>
-              <div style={{ fontSize: "0.68rem", letterSpacing: "0.1em", textTransform: "uppercase", color: C.mutedOnDark, marginBottom: 14 }}>Explore</div>
+              <div style={{ fontSize: "0.68rem", letterSpacing: "0.14em", textTransform: "uppercase", color: C.mutedOnDark, marginBottom: 14, fontWeight: 700 }}>Explore</div>
               {navLinks.map(l => (
-                <div key={l.id} onClick={() => scrollToId(l.id)} style={{ fontSize: "0.85rem", marginBottom: 10, cursor: "pointer", color: "rgba(241,243,234,0.85)" }}>
-                  {l.label}
+                <div key={l.id} onClick={() => scrollToId(l.id)} className="pt-footer-link">
+                  <span className="pt-link-arrow"><ChevronRight size={13} strokeWidth={2.5} /></span>
+                  <span>{l.label}</span>
                 </div>
               ))}
             </div>
             <div>
-                <div style={{ fontSize: "0.68rem", letterSpacing: "0.1em", textTransform: "uppercase", color: C.mutedOnDark, marginBottom: 14 }}>Portal</div>
-              <div onClick={() => goTo("/login")} style={{ fontSize: "0.85rem", cursor: "pointer", color: "rgba(241,243,234,0.85)" }}>Login</div>
-                <div onClick={() => scrollToId("inquiry")} style={{ fontSize: "0.85rem", marginTop: 10, cursor: "pointer", color: "rgba(241,243,234,0.85)" }}>Placement inquiry</div>
+              <div style={{ fontSize: "0.68rem", letterSpacing: "0.14em", textTransform: "uppercase", color: C.mutedOnDark, marginBottom: 14, fontWeight: 700 }}>Portal</div>
+              <div onClick={() => goTo("/login")} className="pt-footer-link">
+                <span className="pt-link-arrow"><ChevronRight size={13} strokeWidth={2.5} /></span>
+                <span>Login</span>
+              </div>
+              <div onClick={() => scrollToId("inquiry")} className="pt-footer-link">
+                <span className="pt-link-arrow"><ChevronRight size={13} strokeWidth={2.5} /></span>
+                <span>Placement inquiry</span>
+              </div>
             </div>
           </div>
         </div>
 
         <div style={{
           maxWidth: 1180, margin: "0 auto", padding: "0 clamp(20px,4vw,56px) 1.75rem",
-          display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 10,
+          display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12,
           borderTop: `1px solid ${C.hairlineDark}`, paddingTop: 22, fontSize: "0.76rem", color: C.mutedOnDark,
         }}>
-          <span>© 2026 PlaceTrack</span>
-          <span>Built by <span style={{ color: "#fff", fontWeight: 600 }}>Anoop A</span></span>
+          <span>© 2026 PlaceTrack · All Rights Reserved</span>
+          <div className="pt-footer-dev-badge">
+            <span style={{
+              width: 6, height: 6, borderRadius: "50%", background: "#10b981",
+              boxShadow: "0 0 8px #10b981", display: "inline-block"
+            }} />
+            <span>Built by <strong style={{ color: "#fff", fontWeight: 600 }}>Anoop A</strong></span>
+          </div>
         </div>
 
-        <div style={{
+        <div className="pt-footer-watermark" style={{
           fontFamily: display, fontWeight: 700, fontSize: "clamp(4rem,14vw,10rem)",
           color: "rgba(241,243,234,0.035)", textAlign: "center", lineHeight: 0.8,
           padding: "0 0 clamp(1rem,3vw,2rem)", userSelect: "none",
@@ -1100,6 +1121,98 @@ export default function LandingPage() {
       </footer>
 
       <style>{`
+        /* ============ FOOTER SLIDE-RIGHT HOVER EFFECTS ============ */
+        .pt-footer-link {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          color: rgba(241, 243, 234, 0.75);
+          font-size: 0.85rem;
+          margin-bottom: 10px;
+          cursor: pointer;
+          user-select: none;
+          transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), color 0.2s ease;
+          position: relative;
+        }
+        .pt-footer-link:hover {
+          transform: translateX(8px);
+          color: #9FE6BE;
+        }
+        .pt-footer-link .pt-link-arrow {
+          display: inline-flex;
+          align-items: center;
+          opacity: 0;
+          width: 0;
+          transform: translateX(-6px);
+          transition: width 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+          color: #9FE6BE;
+          overflow: hidden;
+          flex-shrink: 0;
+        }
+        .pt-footer-link:hover .pt-link-arrow {
+          opacity: 1;
+          width: 14px;
+          transform: translateX(0);
+          margin-right: 2px;
+        }
+
+        .pt-footer-contact-item {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          color: rgba(241, 243, 234, 0.7);
+          text-decoration: none;
+          transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), color 0.2s ease;
+        }
+        .pt-footer-contact-item:hover {
+          transform: translateX(6px);
+          color: #9FE6BE;
+        }
+        .pt-footer-contact-item .pt-link-arrow {
+          display: inline-flex;
+          align-items: center;
+          opacity: 0;
+          width: 0;
+          transform: translateX(-6px);
+          transition: width 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+          color: #9FE6BE;
+          overflow: hidden;
+          flex-shrink: 0;
+        }
+        .pt-footer-contact-item:hover .pt-link-arrow {
+          opacity: 1;
+          width: 14px;
+          transform: translateX(0);
+        }
+
+        .pt-footer-dev-badge {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          padding: 6px 14px;
+          border-radius: 999px;
+          background: rgba(255, 255, 255, 0.04);
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+          cursor: pointer;
+        }
+        .pt-footer-dev-badge:hover {
+          transform: translateX(6px);
+          border-color: rgba(159, 230, 190, 0.4);
+          background: rgba(31, 92, 58, 0.25);
+          box-shadow: 0 4px 14px rgba(31, 92, 58, 0.25);
+        }
+
+        .pt-footer-watermark {
+          transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), color 0.4s ease, letter-spacing 0.4s ease;
+          cursor: default;
+        }
+        .pt-footer-watermark:hover {
+          transform: scale(1.02);
+          color: rgba(159, 230, 190, 0.08) !important;
+          letter-spacing: 0.02em;
+        }
+
         @media (max-width: 820px) {
           .pt-grid-2 { grid-template-columns: 1fr !important; }
           .pt-grid-4 { grid-template-columns: repeat(2, 1fr) !important; }
