@@ -6,8 +6,9 @@ const router = express.Router();
 router.post('/', async (req, res) => {
   try {
     const { name, email, phone, subject, message } = req.body;
+    const finalSubject = subject || 'General Placement Inquiry';
 
-    if (!name || !email || !subject || !message) {
+    if (!name || !email || !message) {
       return res.status(400).json({ 
         success: false, 
         message: 'Please fill all required fields' 
@@ -15,10 +16,10 @@ router.post('/', async (req, res) => {
     }
 
     // Log the message (email sending optional)
-    console.log('📬 New Contact Message:');
+    console.log('[Contact] New Message Received:');
     console.log(`From: ${name} (${email})`);
     console.log(`Phone: ${phone || 'Not provided'}`);
-    console.log(`Subject: ${subject}`);
+    console.log(`Subject: ${finalSubject}`);
     console.log(`Message: ${message}`);
 
     res.json({ 

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import axios from 'axios';
 import { toast } from 'react-toastify';
 
 export default function Contact() {
@@ -35,9 +36,9 @@ const handleSubmit = async (e) => {
       bg: '#f0fdf4',
       title: 'Phone',
       lines: [
-        'Main Office: +91-824-2277777',
-        'Placement Cell: +91-824-2277788',
-        'Admissions: +91-824-2277799',
+        'Main Office: +91 80 2345 6789',
+        'Placement Cell: +91 80 2345 6790',
+        'Admissions: +91 80 2345 6791',
       ],
     },
     {
@@ -46,9 +47,9 @@ const handleSubmit = async (e) => {
       bg: '#fffbeb',
       title: 'Email',
       lines: [
-        'info@sahyadri.edu.in',
-        'placements@sahyadri.edu.in',
-        'admissions@sahyadri.edu.in',
+        'info@college.edu',
+        'placements@college.edu',
+        'admissions@college.edu',
       ],
     },
     {
@@ -65,18 +66,18 @@ const handleSubmit = async (e) => {
   ];
 
   const departments = [
-    { name: 'Computer Science & Engineering', hod: 'Dr. Mustafa Basthikodi', email: 'hod.cse@sahyadri.edu.in', phone: '+91-824-2277701' },
-    { name: 'Electronics & Communication', hod: 'Dr. Rajesh Kumar', email: 'hod.ece@sahyadri.edu.in', phone: '+91-824-2277702' },
-    { name: 'Mechanical Engineering', hod: 'Dr. Suresh Prabhu', email: 'hod.me@sahyadri.edu.in', phone: '+91-824-2277703' },
-    { name: 'Civil Engineering', hod: 'Dr. Anitha Rao', email: 'hod.ce@sahyadri.edu.in', phone: '+91-824-2277704' },
-    { name: 'Placement Cell', hod: 'Mr. Prajwal Rao', email: 'placements@sahyadri.edu.in', phone: '+91-824-2277788' },
+    { name: 'Computer Science & Engineering', hod: 'Dr. M. K. Sharma', email: 'hod.cse@college.edu', phone: '+91 80 2345 6701' },
+    { name: 'Electronics & Communication', hod: 'Dr. Rajesh Kumar', email: 'hod.ece@college.edu', phone: '+91 80 2345 6702' },
+    { name: 'Mechanical Engineering', hod: 'Dr. Suresh Prabhu', email: 'hod.me@college.edu', phone: '+91 80 2345 6703' },
+    { name: 'Civil Engineering', hod: 'Dr. Anitha Rao', email: 'hod.ce@college.edu', phone: '+91 80 2345 6704' },
+    { name: 'Placement Cell', hod: 'Mr. P. R. Rao', email: 'placements@college.edu', phone: '+91 80 2345 6790' },
   ];
 
   const quickLinks = [
-    { label: 'College Website', url: 'https://sahyadri.edu.in', icon: 'bi-globe' },
-    { label: 'Admissions Portal', url: 'https://sahyadri.edu.in/admissions', icon: 'bi-mortarboard-fill' },
-    { label: 'VTU Official Site', url: 'https://vtu.ac.in', icon: 'bi-building-fill' },
-    { label: 'NAAC Certificate', url: 'https://sahyadri.edu.in/naac', icon: 'bi-award-fill' },
+    { label: 'College Portal', url: 'https://college.edu', icon: 'bi-globe' },
+    { label: 'Admissions Portal', url: 'https://college.edu/admissions', icon: 'bi-mortarboard-fill' },
+    { label: 'University Site', url: 'https://vtu.ac.in', icon: 'bi-building-fill' },
+    { label: 'Accreditation & NAAC', url: 'https://college.edu/naac', icon: 'bi-award-fill' },
   ];
 
   return (
@@ -87,7 +88,7 @@ const handleSubmit = async (e) => {
           <h1 className="page-title">Contact & Info</h1>
           <p className="page-sub">Reach out to us for admissions, placements, or any queries</p>
         </div>
-        <a href="tel:+918242277777" className="btn btn-primary">
+        <a href="tel:+918023456789" className="btn btn-primary">
           <i className="bi bi-telephone-fill me-2"></i>Call Us
         </a>
       </div>
@@ -106,12 +107,12 @@ const handleSubmit = async (e) => {
               Adyar, Mangaluru - 575 007, Karnataka, India
             </p>
             <div className="d-flex gap-2 flex-wrap">
-              <a href="https://sahyadri.edu.in" target="_blank" rel="noreferrer"
+              <a href="https://college.edu" target="_blank" rel="noreferrer"
                 className="btn btn-sm"
                 style={{ background: 'rgba(255,255,255,0.12)', color: '#fff', border: '1px solid rgba(255,255,255,0.2)', fontSize: '0.78rem' }}>
-                <i className="bi bi-globe me-1"></i>Visit Website
+                <i className="bi bi-globe me-1"></i>Visit Portal
               </a>
-              <a href="mailto:info@sahyadri.edu.in"
+              <a href="mailto:info@college.edu"
                 className="btn btn-sm"
                 style={{ background: 'rgba(255,255,255,0.12)', color: '#fff', border: '1px solid rgba(255,255,255,0.2)', fontSize: '0.78rem' }}>
                 <i className="bi bi-envelope me-1"></i>Send Email
@@ -261,10 +262,10 @@ const handleSubmit = async (e) => {
             </h6>
             <div className="d-flex gap-2 flex-wrap">
               {[
-                { icon: 'bi-linkedin', label: 'LinkedIn', color: '#0077b5', url: 'https://linkedin.com/school/sahyadri-college' },
-                { icon: 'bi-instagram', label: 'Instagram', color: '#e1306c', url: 'https://instagram.com/sahyadricollege' },
-                { icon: 'bi-youtube', label: 'YouTube', color: '#ff0000', url: 'https://youtube.com/@sahyadricollege' },
-                { icon: 'bi-twitter-x', label: 'Twitter', color: '#000', url: 'https://twitter.com/sahyadricollege' },
+                { icon: 'bi-linkedin', label: 'LinkedIn', color: '#0077b5', url: 'https://linkedin.com' },
+                { icon: 'bi-instagram', label: 'Instagram', color: '#e1306c', url: 'https://instagram.com' },
+                { icon: 'bi-youtube', label: 'YouTube', color: '#ff0000', url: 'https://youtube.com' },
+                { icon: 'bi-twitter-x', label: 'Twitter', color: '#000', url: 'https://twitter.com' },
               ].map((s, i) => (
                 <a key={i} href={s.url} target="_blank" rel="noreferrer"
                   style={{
@@ -287,9 +288,9 @@ const handleSubmit = async (e) => {
               <i className="bi bi-headset text-primary me-2"></i>Helpline Numbers
             </h6>
             {[
-              { label: 'Admission Helpline', number: '+91-824-2277799', icon: 'bi-mortarboard', color: '#1f5c3a' },
-              { label: 'Placement Cell', number: '+91-824-2277788', icon: 'bi-briefcase-fill', color: '#059669' },
-              { label: 'Student Grievance', number: '+91-824-2277777', icon: 'bi-shield-check', color: '#d97706' },
+              { label: 'Admission Helpline', number: '+91 80 2345 6791', icon: 'bi-mortarboard', color: '#1f5c3a' },
+              { label: 'Placement Cell', number: '+91 80 2345 6790', icon: 'bi-briefcase-fill', color: '#059669' },
+              { label: 'Student Grievance', number: '+91 80 2345 6789', icon: 'bi-shield-check', color: '#d97706' },
             ].map((h, i) => (
               <a key={i} href={`tel:${h.number}`}
                 style={{

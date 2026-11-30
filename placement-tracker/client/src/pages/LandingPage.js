@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import axios from "axios";
 import {
   FileSearch, Mic, Bell, BarChart3, ShieldCheck, CalendarDays,
   ArrowUpRight, Menu, X,
@@ -170,8 +171,32 @@ export default function LandingPage() {
   const [heroIn] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
   const [statsStarted, setStatsStarted] = useState(false);
+  const [inquiryForm, setInquiryForm] = useState({ name: "", email: "", phone: "", message: "" });
+  const [inquirySending, setInquirySending] = useState(false);
   const [inquirySent, setInquirySent] = useState(false);
+  const [inquiryError, setInquiryError] = useState("");
   const statsRef = useRef(null);
+
+  const handleInquirySubmit = async (e) => {
+    e.preventDefault();
+    setInquirySending(true);
+    setInquiryError("");
+    try {
+      await axios.post("/api/contact", {
+        name: inquiryForm.name,
+        email: inquiryForm.email,
+        phone: inquiryForm.phone,
+        subject: "Placement Inquiry from Landing Page",
+        message: inquiryForm.message,
+      });
+      setInquirySent(true);
+      setInquiryForm({ name: "", email: "", phone: "", message: "" });
+    } catch (err) {
+      setInquiryError(err.response?.data?.message || "Failed to send inquiry. Please try again.");
+    } finally {
+      setInquirySending(false);
+    }
+  };
 
   const [isSlidingLogin, setIsSlidingLogin] = useState(false);
 
@@ -920,7 +945,7 @@ export default function LandingPage() {
 
       {/* ============ PLACEMENT INQUIRY ============ */}
       <section id="inquiry" aria-labelledby="inquiry-title" style={{ background: C.paperDeep, color: C.text, display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)" }} className="pt-inquiry">
-        <div style={{ padding: "clamp(3.5rem,8vw,6rem) clamp(20px,7vw,7rem)" }}>
+        <div style={{ padding: "clamp(3.5rem,7vw,5.5rem) clamp(20px,6vw,6rem) clamp(4rem,8vw,6rem)" }}>
           <div style={{ maxWidth: 620 }}>
             <div style={{ fontSize: "0.72rem", letterSpacing: "0.14em", textTransform: "uppercase", color: C.clay, fontWeight: 600, marginBottom: 14 }}>
               Connect With The Placement Cell
@@ -932,24 +957,81 @@ export default function LandingPage() {
               Have a question about placements, campus drives, or student opportunities? Send a message to our team.
             </p>
             {inquirySent ? (
-              <div style={{ border: `1px solid ${C.green}55`, background: `${C.green}12`, padding: "18px 20px", color: C.greenDeep, maxWidth: 560 }}>
-                Thanks for reaching out. The Sahyadri placement team will get back to you soon.
+              <div style={{ border: `1px solid ${C.green}55`, background: `${C.green}12`, padding: "18px 20px", color: C.greenDeep, maxWidth: 560, borderRadius: 6, lineHeight: 1.6 }}>
+                Thanks for reaching out! Our placement team will get back to you soon.
               </div>
             ) : (
-              <form onSubmit={(event) => { event.preventDefault(); setInquirySent(true); }} style={{ display: "grid", gap: 24, maxWidth: 620 }}>
-                {[{ label: "Name", type: "text", placeholder: "Your name" }, { label: "Email", type: "email", placeholder: "you@example.com" }, { label: "Phone", type: "tel", placeholder: "+91 00000 00000" }].map((field) => (
-                  <label key={field.label} style={{ display: "grid", gap: 9, color: C.text, fontSize: "0.82rem", fontWeight: 600 }}>
-                    {field.label}
-                    <input type={field.type} placeholder={field.placeholder} required style={{ width: "100%", border: "none", borderBottom: `1px solid ${C.green}66`, background: "transparent", color: C.text, padding: "10px 0", outline: "none", font: `500 0.95rem ${body}` }} />
-                  </label>
-                ))}
+              <form onSubmit={handleInquirySubmit} style={{ display: "grid", gap: 24, maxWidth: 620 }}>
+                <label style={{ display: "grid", gap: 9, color: C.text, fontSize: "0.82rem", fontWeight: 600 }}>
+                  Name
+                  <input
+                    type="text"
+                    placeholder="Your name"
+                    required
+                    value={inquiryForm.name}
+                    onChange={(e) => setInquiryForm({ ...inquiryForm, name: e.target.value })}
+                    style={{ width: "100%", border: "none", borderBottom: `1px solid ${C.green}66`, background: "transparent", color: C.text, padding: "10px 0", outline: "none", font: `500 0.95rem ${body}` }}
+                  />
+                </label>
+                <label style={{ display: "grid", gap: 9, color: C.text, fontSize: "0.82rem", fontWeight: 600 }}>
+                  Email
+                  <input
+                    type="email"
+                    placeholder="you@example.com"
+                    required
+                    value={inquiryForm.email}
+                    onChange={(e) => setInquiryForm({ ...inquiryForm, email: e.target.value })}
+                    style={{ width: "100%", border: "none", borderBottom: `1px solid ${C.green}66`, background: "transparent", color: C.text, padding: "10px 0", outline: "none", font: `500 0.95rem ${body}` }}
+                  />
+                </label>
+                <label style={{ display: "grid", gap: 9, color: C.text, fontSize: "0.82rem", fontWeight: 600 }}>
+                  Phone
+                  <input
+                    type="tel"
+                    placeholder="+91 00000 00000"
+                    value={inquiryForm.phone}
+                    onChange={(e) => setInquiryForm({ ...inquiryForm, phone: e.target.value })}
+                    style={{ width: "100%", border: "none", borderBottom: `1px solid ${C.green}66`, background: "transparent", color: C.text, padding: "10px 0", outline: "none", font: `500 0.95rem ${body}` }}
+                  />
+                </label>
                 <label style={{ display: "grid", gap: 9, color: C.text, fontSize: "0.82rem", fontWeight: 600 }}>
                   Message
-                  <textarea placeholder="How can we help?" required rows="3" style={{ width: "100%", resize: "vertical", border: "none", borderBottom: `1px solid ${C.green}66`, background: "transparent", color: C.text, padding: "10px 0", outline: "none", font: `500 0.95rem ${body}` }} />
+                  <textarea
+                    placeholder="How can we help?"
+                    required
+                    rows="3"
+                    value={inquiryForm.message}
+                    onChange={(e) => setInquiryForm({ ...inquiryForm, message: e.target.value })}
+                    style={{ width: "100%", resize: "vertical", border: "none", borderBottom: `1px solid ${C.green}66`, background: "transparent", color: C.text, padding: "10px 0", outline: "none", font: `500 0.95rem ${body}` }}
+                  />
                 </label>
-                <button type="submit" style={{ justifySelf: "start", background: C.green, color: "#fff", border: "none", borderRadius: 999, padding: "14px 32px", font: `700 0.95rem ${body}`, cursor: "pointer" }}>
-                  Send Inquiry
-                </button>
+
+                {inquiryError && (
+                  <div style={{ color: "#dc2626", fontSize: "0.85rem", fontWeight: 500 }}>
+                    {inquiryError}
+                  </div>
+                )}
+
+                <div style={{ marginTop: 8, paddingBottom: 24 }}>
+                  <button
+                    type="submit"
+                    disabled={inquirySending}
+                    style={{
+                      justifySelf: "start",
+                      background: C.green,
+                      color: "#fff",
+                      border: "none",
+                      borderRadius: 999,
+                      padding: "14px 36px",
+                      font: `700 0.95rem ${body}`,
+                      cursor: inquirySending ? "not-allowed" : "pointer",
+                      opacity: inquirySending ? 0.7 : 1,
+                      boxShadow: "0 4px 14px rgba(31,92,58,0.25)"
+                    }}
+                  >
+                    {inquirySending ? "Sending..." : "Send Inquiry"}
+                  </button>
+                </div>
               </form>
             )}
           </div>
@@ -976,9 +1058,9 @@ export default function LandingPage() {
               PlaceTrack · Sahyadri College of Engineering &amp; Management, Mangaluru.
             </p>
             <div style={{ display: "grid", gap: 8, fontSize: "0.82rem", color: C.mutedOnDark, lineHeight: 1.5 }}>
-              <a href="tel:+918242277722" style={{ color: "inherit" }}>+91 824 2277722 / 333</a>
-              <a href="mailto:info@sahyadri.edu.in" style={{ color: "inherit" }}>info@sahyadri.edu.in</a>
-              <span>Sahyadri Campus, Adyar, Mangaluru, Karnataka, India - 575007</span>
+              <a href="tel:+918023456789" style={{ color: "inherit" }}>+91 80 2345 6789 / 6790</a>
+              <a href="mailto:placements@college.edu" style={{ color: "inherit" }}>placements@college.edu</a>
+              <span>Campus Placement Cell, Adyar, Mangaluru, Karnataka, India - 575007</span>
             </div>
           </div>
 
