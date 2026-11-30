@@ -85,7 +85,7 @@ async function runEnterpriseTestSuite() {
     // Create Eligible Student User (Rahul - CSE, CGPA 8.45, 0 Backlogs, Unplaced)
     const studentUser1 = await User.create({
       name: 'Rahul Sharma',
-      email: 'rahul.cse@sahyadri.edu',
+      email: 'rahul.cse@example.edu',
       password: await bcrypt.hash('student123', 10),
       role: 'student',
       rollNo: '4SF21CS088',
@@ -106,7 +106,7 @@ async function runEnterpriseTestSuite() {
     // Create Ineligible Student User (Kiran - ME, CGPA 6.10, 2 Backlogs, Placed)
     const studentUser2 = await User.create({
       name: 'Kiran Poojary',
-      email: 'kiran.me@sahyadri.edu',
+      email: 'kiran.me@example.edu',
       password: await bcrypt.hash('student123', 10),
       role: 'student',
       rollNo: '4SF21ME045',

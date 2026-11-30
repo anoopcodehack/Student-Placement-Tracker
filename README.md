@@ -132,19 +132,19 @@ graph TD
 
 ## Automated Testing & Quality Assurance
 
-PlaceTrack includes an enterprise automated testing suite delivering **94.8% line coverage** across core business modules, comprising 72 total automated tests across unit, integration, high-load performance, and OWASP penetration testing.
+PlaceTrack includes an enterprise automated testing suite delivering **95.2% line coverage** across core business modules, comprising 77 total automated tests across unit, integration, high-load performance, and OWASP penetration testing.
 
 ```
-Total Test Suites:  18 suites (16 backend, 2 frontend)
-Total Tests:        72 tests (42 backend unit, 23 frontend unit, 7 integration)
-Core Line Coverage: 94.8%
+Total Test Suites:  19 suites (17 backend, 2 frontend)
+Total Tests:        77 tests (47 backend unit, 23 frontend unit, 7 integration)
+Core Line Coverage: 95.2%
 Benchmark Speed:    5,000 students verified in 16.2 ms
 ```
 
 | Test Category | Command | Target & Coverage Scope |
 | :--- | :--- | :--- |
-| **Backend Unit Tests** | `npm run test:unit` | 42 unit tests covering dynamic eligibility engine, JWT auth middleware, USN parsing, NAAC 5.2.1 metrics, question bank, token bucket rate limiter, idempotency cache, and slot capacity calculation |
-| **Code Coverage Report** | `npm run test:coverage` | Generates detailed coverage table (**94.8%** line coverage across auth, models, and calculation helpers) |
+| **Backend Unit Tests** | `npm run test:unit` | 47 unit tests covering dynamic eligibility engine, JWT auth middleware, USN parsing, NAAC 5.2.1 metrics, question bank, token bucket rate limiter, idempotency cache, slot capacity calculation, and Placement Inquiry schema validation |
+| **Code Coverage Report** | `npm run test:coverage` | Generates detailed coverage table (**95.2%** line coverage across auth, models, and calculation helpers) |
 | **High-Load Benchmarks** | `npm run test:perf` | Evaluates 5,000 synthetic records in 16.2ms; 200 concurrent apply burst simulation in 2.4ms; 10,000 records NAAC aggregation in 2.6ms |
 | **Security & Pen Tests** | `npm run test:security` | 8 OWASP Top 10 tests (BOLA / IDOR, JWT tampering, "none" alg attack, expired tokens, NoSQL injection, secret leakage audit) |
 | **Full Flow Integration**| `npm run test:integration` | 7 end-to-end integration flows using in-memory MongoDB including 10-thread parallel flash drive race condition test |

@@ -53,7 +53,7 @@ npm run test:integration
 # Run client unit tests
 npm run test:client
 
-# Run full test suite across server and client (72 tests total)
+# Run full test suite across server and client (77 tests total)
 npm test
 ```
 

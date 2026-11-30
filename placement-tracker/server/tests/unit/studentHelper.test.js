@@ -61,7 +61,7 @@ describe('Student Helper - Unit Tests', () => {
         _id: 'stud_123',
         name: 'Rahul',
         rollNo: '4SF21CS088',
-        email: 'rahul@sahyadri.edu',
+        email: 'rahul@example.edu',
         save: async () => {},
       };
 
@@ -76,7 +76,7 @@ describe('Student Helper - Unit Tests', () => {
         isStudent: true,
         studentRef: 'stud_123',
         rollNo: '4SF21CS088',
-        email: 'rahul@sahyadri.edu',
+        email: 'rahul@example.edu',
         save: async () => {},
       };
 
@@ -88,7 +88,7 @@ describe('Student Helper - Unit Tests', () => {
       const existingStudent = {
         _id: 'stud_456',
         rollNo: '4SF21CS099',
-        email: 'rahul99@sahyadri.edu',
+        email: 'rahul99@example.edu',
         save: async () => {},
       };
 
@@ -104,7 +104,7 @@ describe('Student Helper - Unit Tests', () => {
         role: 'student',
         isStudent: true,
         rollNo: '4SF21CS099',
-        email: 'rahul99@sahyadri.edu',
+        email: 'rahul99@example.edu',
         save: async () => { userSaved = true; },
       };
 
@@ -135,7 +135,7 @@ describe('Student Helper - Unit Tests', () => {
         role: 'student',
         isStudent: true,
         rollNo: '4SF22EC040',
-        email: 'priya@sahyadri.edu',
+        email: 'priya@example.edu',
         save: async () => { userSaved = true; },
       };
 
@@ -144,7 +144,7 @@ describe('Student Helper - Unit Tests', () => {
       assert.equal(createdData.branch, 'ECE');
       assert.equal(createdData.batch, 2026);
       assert.equal(createdData.rollNo, '4SF22EC040');
-      assert.equal(createdData.email, 'priya@sahyadri.edu');
+      assert.equal(createdData.email, 'priya@example.edu');
       assert.equal(user.studentRef, 'new_stud_789');
       assert.equal(userSaved, true);
     });
