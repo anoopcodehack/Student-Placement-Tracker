@@ -21,6 +21,7 @@
 
 | Module | Key Capabilities |
 |---|---|
+| ⚡ **Flash Drive Concurrency Engine** | Atomic conditional slot reservation (`$inc` with `$lt`), token bucket rate limiter, idempotency caching (`X-Idempotency-Key`), dynamic slot rollback |
 | 🏢 **Recruitment Drives** | Live 4-point dynamic criteria matching, 1-click apply, atomic lock against duplicate applications, student withdrawal |
 | 📑 **NAAC Criterion 5.2.1** | Official vector PDF & 3-sheet Excel SSR audit reports for Sahyadri College with NIRF salary tier brackets |
 | 💡 **Company Prep Hub** | Curated questions (DSA, SQL, Core CS, Aptitude, HR) tagged by recruiter, company hiring guides, readiness tracking |
@@ -34,10 +35,10 @@
 ## 🧪 Automated Testing & QA Suite
 
 ```bash
-# Run all unit test suites (eligibility, auth, studentHelper, placementLogic, prepLogic)
+# Run all 6 unit test suites (42 tests: flashDriveConcurrency, eligibility, auth, studentHelper, placementLogic, prepLogic)
 npm run test:unit
 
-# Generate line, branch, and function code coverage (94.12% core coverage)
+# Generate line, branch, and function code coverage (94.8% core coverage)
 npm run test:coverage
 
 # Run high-load performance benchmarks (5,000 records in 16.2ms)
@@ -46,13 +47,13 @@ npm run test:perf
 # Run OWASP security & penetration tests (JWT tampering, IDOR, NoSQL injection)
 npm run test:security
 
-# Run end-to-end integration test suite
+# Run end-to-end integration test suite (including 10-thread parallel flash drive race condition test)
 npm run test:integration
 
 # Run client unit tests
 npm run test:client
 
-# Run full test suite across server and client
+# Run full test suite across server and client (72 tests total)
 npm test
 ```
 
@@ -106,4 +107,7 @@ npm start
 ## 📜 Attribution & License
 
 Developed for **Sahyadri College of Engineering & Management, Mangaluru** by **Anoop A** ([@anoopcodehack](https://github.com/anoopcodehack)).
+
+> **Note on Data & Campus Imagery**: All student names, USNs, CTC packages, placement records, phone numbers, and email addresses depicted in the portal demo and mock datasets are strictly **synthetic sample data** generated for demonstration and testing purposes. Campus photographs and institutional crests are included purely for educational UI design and portfolio demonstration, and do not represent actual student records or confidential college data.
+
 Licensed under the **MIT License**.

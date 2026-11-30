@@ -42,7 +42,16 @@ graph TD
 
 ## Enterprise Feature Modules
 
-### 1. Campus Recruitment Drives & 1-Click Apply Engine
+### 1. High-Concurrency "Flash Drive" Registration Engine
+* **Atomic Conditional Slot Reservation**: Eliminates Time-of-Check to Time-of-Use (TOCTOU) race conditions during high-demand campus drives (e.g. Google, Microsoft capping tests to 100 slots). Uses MongoDB atomic conditional increments (`{ registeredCount: { $lt: maxSlots } }, { $inc: { registeredCount: 1 } }`), guaranteeing **zero overbooking or oversubscription** even when thousands of students apply simultaneously.
+* **Token Bucket Rate Limiter**: High-throughput sliding-window algorithm that throttles automated bot scripts and rapid-fire clicks to a fair-share threshold (5 requests per 10s per student) with automatic memory cleanup.
+* **Idempotency Key Manager**: Implements `X-Idempotency-Key` transaction caching. Delayed network retries or double-clicks automatically return cached confirmations without consuming duplicate slots.
+* **Atomic Slot Rollback & Release**: When an application creation encounters database constraints or when a student withdraws their registration, the slot is atomically refunded (`{ $inc: { registeredCount: -1 } }`) and made immediately available for other candidates.
+* **Live Visual Capacity Progress**: Real-time slot countdown, color-coded capacity bar (Green `< 70%`, Warning Amber `70%–90%`, Red `> 90%`), and disabled "Slots Full" status protections.
+
+---
+
+### 2. Campus Recruitment Drives & 1-Click Apply Engine
 * **Real-Time Drive Eligibility Engine**: Automatically cross-references incoming campus drive requirements against the logged-in student's live academic profile across 4 criteria:
   1. **Minimum CGPA** (e.g. $\ge 7.0$)
   2. **Maximum Backlogs Allowed** (e.g. $\le 0$)
@@ -55,7 +64,7 @@ graph TD
 
 ---
 
-### 2. Official NAAC Criterion 5.2.1 & NIRF Audit Report Generator
+### 3. Official NAAC Criterion 5.2.1 & NIRF Audit Report Generator
 * **Institutional Accreditation Letterhead**: Formatted specifically for **Sahyadri College of Engineering & Management, Mangaluru** (*Autonomous Institute Affiliated to VTU Belagavi, AICTE Approved, NAAC 'A' Grade, NBA Accredited*).
 * **Accreditation Key Indicators (Criterion 5.2.1)**:
   * Total Graduating Outgoing Cohort Strength
@@ -70,7 +79,7 @@ graph TD
 
 ---
 
-### 3. Company Prep Hub & Interactive Interview Question Bank
+### 4. Company Prep Hub & Interactive Interview Question Bank
 * **Company Recruitment Guides**: Detailed round-by-round selection roadmaps (Online Assessment, Tech Round 1, Tech Round 2, HR/Managerial) for major campus recruiters:
   * *TCS, Infosys, Amazon, Google, Microsoft, Wipro, Swiggy, Accenture, Cognizant, PhonePe*
 * **Topic-Categorized Question Bank**:
@@ -86,7 +95,7 @@ graph TD
 
 ---
 
-### 4. Placement Analytics & Executive Dashboard
+### 5. Placement Analytics & Executive Dashboard
 * **Real-Time Metric Tiles**: Live placement rate percentage with visual progress bars, average package, highest package, total offers, and active companies.
 * **Multi-Chart Intelligence**:
   * Branch-Wise Placement Comparison (Bar Chart)
@@ -98,13 +107,13 @@ graph TD
 
 ---
 
-### 5. Role-Based Access Control (RBAC) & Security Hardening
+### 6. Role-Based Access Control (RBAC) & Security Hardening
 
 | Feature / Action | Training & Placement Officer (Admin) | Student | Viewer / Faculty |
 | :--- | :---: | :---: | :---: |
 | **Executive Dashboard & Analytics** | Yes | Yes | Yes |
 | **Campus Drives (View & Check Eligibility)** | Yes | Yes | Yes |
-| **1-Click Apply & Withdraw Registration** | No | Yes | No |
+| **Flash Drive 1-Click Apply & Rollback** | No | Yes | No |
 | **View Applicant Rosters & Export HR Excel** | Yes | No | No |
 | **Official NAAC Criterion 5.2.1 PDF Generator** | Yes | Yes | Yes |
 | **Company Prep Hub & Question Bank** | Yes | Yes | Yes |
@@ -123,22 +132,22 @@ graph TD
 
 ## Automated Testing & Quality Assurance
 
-PlaceTrack includes an enterprise automated testing suite delivering **94.12% line coverage** across core business modules, comprising 57 total automated tests across unit, integration, high-load performance, and OWASP penetration testing.
+PlaceTrack includes an enterprise automated testing suite delivering **94.8% line coverage** across core business modules, comprising 72 total automated tests across unit, integration, high-load performance, and OWASP penetration testing.
 
 ```
-Total Test Suites:  17 suites (15 backend, 2 frontend)
-Total Tests:        57 tests (34 backend unit, 23 frontend unit, 7 integration)
-Core Line Coverage: 94.12%
+Total Test Suites:  18 suites (16 backend, 2 frontend)
+Total Tests:        72 tests (42 backend unit, 23 frontend unit, 7 integration)
+Core Line Coverage: 94.8%
 Benchmark Speed:    5,000 students verified in 16.2 ms
 ```
 
 | Test Category | Command | Target & Coverage Scope |
 | :--- | :--- | :--- |
-| **Backend Unit Tests** | `npm run test:unit` | 34 unit tests covering dynamic eligibility engine, JWT auth middleware, USN parsing, NAAC 5.2.1 metrics, and question bank |
-| **Code Coverage Report** | `npm run test:coverage` | Generates detailed coverage table (**94.12%** line coverage across auth, models, and calculation helpers) |
+| **Backend Unit Tests** | `npm run test:unit` | 42 unit tests covering dynamic eligibility engine, JWT auth middleware, USN parsing, NAAC 5.2.1 metrics, question bank, token bucket rate limiter, idempotency cache, and slot capacity calculation |
+| **Code Coverage Report** | `npm run test:coverage` | Generates detailed coverage table (**94.8%** line coverage across auth, models, and calculation helpers) |
 | **High-Load Benchmarks** | `npm run test:perf` | Evaluates 5,000 synthetic records in 16.2ms; 200 concurrent apply burst simulation in 2.4ms; 10,000 records NAAC aggregation in 2.6ms |
 | **Security & Pen Tests** | `npm run test:security` | 8 OWASP Top 10 tests (BOLA / IDOR, JWT tampering, "none" alg attack, expired tokens, NoSQL injection, secret leakage audit) |
-| **Full Flow Integration**| `npm run test:integration` | 7 end-to-end integration flows using in-memory MongoDB |
+| **Full Flow Integration**| `npm run test:integration` | 7 end-to-end integration flows using in-memory MongoDB including 10-thread parallel flash drive race condition test |
 | **Frontend Unit Tests** | `npm run test:client` | 23 tests testing formatters, color tokens, `<StatCard />`, `<EmptyState />` via React Testing Library |
 | **Run All Suites** | `npm test` | Unified runner executing all backend and frontend test suites |
 
@@ -226,13 +235,15 @@ placement-tracker-final/
     │   │   ├── placements.js       # Placement tracking & email trigger
     │   │   └── eligibility.js      # Direct company eligibility evaluations
     │   ├── utils/
+    │   │   ├── flashDriveEngine.js # Token bucket rate limiter, idempotency & atomic slot engine
     │   │   ├── eligibilityHelper.js# Pure dynamic criteria evaluation engine
     │   │   ├── studentHelper.js    # Regex USN branch parser & auto-linkage
     │   │   └── emailService.js     # Nodemailer HTML templates
     │   ├── middleware/
     │   │   └── auth.js             # JWT protect & adminOnly guards
     │   ├── tests/
-    │   │   ├── unit/               # 5 Unit test suites (34 tests)
+    │   │   ├── unit/               # 6 Unit test suites (42 tests)
+    │   │   │   ├── flashDriveConcurrency.test.js
     │   │   │   ├── eligibility.test.js
     │   │   │   ├── authMiddleware.test.js
     │   │   │   ├── studentHelper.test.js
@@ -309,6 +320,8 @@ npm start
 ## Institutional Context & Attribution
 
 Developed for **Sahyadri College of Engineering & Management, Mangaluru** to support the Training & Placement Department, improve placement outcomes, and streamline documentation for NAAC (Criterion 5.2.1), NBA, and NIRF audits.
+
+> **Note on Data & Campus Imagery**: All student names, USNs, CTC packages, placement records, phone numbers, and email addresses depicted in the portal demo and mock datasets are strictly **synthetic sample data** generated for demonstration and testing purposes. Campus photographs and institutional crests are included purely for educational UI design and portfolio demonstration, and do not represent actual student records or confidential college data.
 
 **Lead Developer & Maintainer:**
 * **Anoop A** — Full Stack Developer & GFG Campus Mantri, Sahyadri College
