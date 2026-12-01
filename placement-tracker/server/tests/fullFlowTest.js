@@ -23,7 +23,10 @@ const Company = require('../models/Company');
 const DriveApplication = require('../models/DriveApplication');
 const PrepQuestion = require('../models/PrepQuestion');
 const Placement = require('../models/Placement');
+const VectorKnowledge = require('../models/VectorKnowledge');
+const CopilotAnalysis = require('../models/CopilotAnalysis');
 const { ensureStudentForUser } = require('../utils/studentHelper');
+const { runRagCopilotAnalysis } = require('../utils/ragEngine');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'test_jwt_secret_key_12345';
 
@@ -429,9 +432,55 @@ async function runEnterpriseTestSuite() {
     }
     pass('.gitignore Security Integrity', '.env files strictly ignored across repository');
 
+    // ── STEP 8: RAG-Powered AI Placement Copilot & Vector Search Integration ──
+    console.log(`\n${colors.bright}[8/8] Testing RAG-Powered AI Placement Copilot & MongoDB Vector Store...${colors.reset}`);
+    const ragResume = `SUMMARY\nFinal year CSE student.\nSKILLS\nNode.js, Express, MySQL, React, Java\nPROJECTS\nBuilt campus portal with MySQL relational schema and JWT auth.`;
+    const ragJd = `Amazon AWS SDE-1 requires DynamoDB single-table NoSQL, Distributed Caching with Redis, Kafka queues, and System Design.`;
+
+    const ragResult = await runRagCopilotAnalysis({
+      resumeText: ragResume,
+      jobDescription: ragJd,
+      companyName: 'Amazon Web Services',
+      role: 'SDE-1',
+      models: { Company, PrepQuestion, VectorKnowledge },
+      genAI: null,
+    });
+
+    const vectorCount = await VectorKnowledge.countDocuments();
+    if (vectorCount < 5) throw new Error(`Expected >= 5 indexed vector chunks, got ${vectorCount}`);
+    pass('MongoDB VectorKnowledge Synced', `Indexed ${vectorCount} vector chunks (${ragResult.embeddingEngine})`);
+
+    if (!ragResult.skillGaps.some(g => g.requiredSkill === 'DynamoDB')) {
+      throw new Error('RAG Copilot failed to detect DynamoDB gap against MySQL resume');
+    }
+    pass('RAG Semantic JD Gap Detection Verified', `Score: ${ragResult.semanticScore}%, Gaps: ${ragResult.skillGaps.map(g => g.requiredSkill).join(', ')}`);
+
+    if (ragResult.practiceQuestions.length !== 5) {
+      throw new Error(`Expected 5 practice questions, got ${ragResult.practiceQuestions.length}`);
+    }
+    const savedAudit = await CopilotAnalysis.create({
+      user: studentUser1._id,
+      company: driveCompany._id,
+      companyName: ragResult.companyName,
+      role: ragResult.role,
+      semanticScore: ragResult.semanticScore,
+      vectorSimilarityRaw: ragResult.vectorSimilarityRaw,
+      embeddingEngine: ragResult.embeddingEngine,
+      matchLevel: ragResult.matchLevel,
+      summary: ragResult.summary,
+      matchedSkills: ragResult.matchedSkills,
+      skillGaps: ragResult.skillGaps,
+      targetedActionPlan: ragResult.targetedActionPlan,
+      practiceQuestions: ragResult.practiceQuestions,
+      retrievedSources: ragResult.retrievedSources,
+      chunkMatches: ragResult.chunkMatches,
+    });
+    if (!savedAudit._id) throw new Error('Failed to persist CopilotAnalysis');
+    pass('RAG Copilot Action Plan, 5 Questions & Persistence Verified', `Saved Audit ID: ${savedAudit._id}, Sources: ${ragResult.retrievedSources.length}`);
+
     console.log(`\n${colors.bright}${colors.green}══════════════════════════════════════════════════════════════════════════════════════${colors.reset}`);
-    console.log(`${colors.bright}${colors.green}  ✔ ALL 7 ENTERPRISE INTEGRATION TEST SUITES PASSED FLAWLESSLY!${colors.reset}`);
-    console.log(`${colors.dim}  Verified: Auth, Roles, Drives, 1-Click Apply, Prep Bank, NAAC Audit, Security${colors.reset}`);
+    console.log(`${colors.bright}${colors.green}  ✔ ALL 8 ENTERPRISE INTEGRATION TEST SUITES PASSED FLAWLESSLY!${colors.reset}`);
+    console.log(`${colors.dim}  Verified: Auth, Roles, Drives, 1-Click Apply, Prep Bank, NAAC Audit, Security, RAG Copilot${colors.reset}`);
     console.log(`${colors.bright}${colors.green}══════════════════════════════════════════════════════════════════════════════════════${colors.reset}\n`);
 
   } catch (error) {

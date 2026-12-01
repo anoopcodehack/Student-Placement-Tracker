@@ -3,22 +3,7 @@ const router = express.Router();
 const { protect } = require('../middleware/auth');
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 const multer = require('multer');
-
-const pdfParseModule = require('pdf-parse');
-const pdfParse = async (buffer) => {
-  const Parser = pdfParseModule?.PDFParse || pdfParseModule?.default || pdfParseModule;
-
-  if (typeof Parser === 'function' && Parser.prototype?.getText) {
-    const parser = new Parser({ data: buffer });
-    return parser.getText();
-  }
-
-  if (typeof pdfParseModule === 'function') {
-    return pdfParseModule(buffer);
-  }
-
-  throw new Error('pdf-parse is not available in the expected format');
-};
+const { extractPdfText } = require('../utils/pdfExtractor');
 
 const upload = multer({ storage: multer.memoryStorage() });
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
@@ -31,8 +16,7 @@ router.post('/', protect, upload.single('resume'), async (req, res) => {
     if (!jobDescription) return res.status(400).json({ success: false, message: 'Job description required' });
 
     // Extract text from PDF
-    const pdfData = await pdfParse(req.file.buffer);
-    const resumeText = pdfData.text;
+    const resumeText = await extractPdfText(req.file.buffer);
 
     const model = genAI.getGenerativeModel({ model: 'gemini-3.1-flash-lite' });
 

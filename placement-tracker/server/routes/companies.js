@@ -276,9 +276,37 @@ const router = express.Router();
 const Company = require('../models/Company');
 const Student = require('../models/Student');
 const User = require('../models/User');
+const VectorKnowledge = require('../models/VectorKnowledge');
 const { protect, adminOnly } = require('../middleware/auth');
 const { emitNotification } = require('../socket/socketHandler');
-const { sendEligibilityEmail } = require('../utils/emailService'); // ← ADD
+const { sendEligibilityEmail } = require('../utils/emailService');
+const { generateEmbedding } = require('../utils/ragEngine');
+
+const indexCompanyVector = async (company) => {
+  try {
+    const jdText = company.jobDescription || company.description || '';
+    const content = `Company: ${company.name}. Industry: ${company.industry || 'IT'}. Roles: ${(company.roles || []).join(', ')}. Job Description: ${jdText}`.trim();
+    const { vector, model, dimensions } = await generateEmbedding(`${company.name} Official Drive & Job Description. ${content}`);
+    await VectorKnowledge.findOneAndUpdate(
+      { docId: `company-${company._id}` },
+      {
+        docId: `company-${company._id}`,
+        sourceType: 'company_jd',
+        companyName: company.name,
+        title: `${company.name} Official Drive & Job Description`,
+        content,
+        tags: [company.name, company.industry || 'Tech', ...(company.roles || [])],
+        metadata: { round: 'Drive JD', topic: company.industry || 'Software', difficulty: 'Standard', role: (company.roles || [])[0] || 'SWE' },
+        embedding: vector,
+        embeddingModel: model,
+        dimensions,
+      },
+      { upsert: true, new: true }
+    );
+  } catch {
+    // Non-blocking vector sync
+  }
+};
 
 // GET all companies
 router.get('/', protect, async (req, res) => {
@@ -384,6 +412,7 @@ router.post('/', protect, adminOnly, async (req, res) => {
     });
 
     console.log(`📊 Eligible notified: ${eligibleNotified}, Others: ${allUsers.length - eligibleNotified}`);
+    indexCompanyVector(company);
     res.status(201).json({ success: true, data: company });
 
   } catch (err) {
@@ -399,6 +428,7 @@ router.put('/:id', protect, adminOnly, async (req, res) => {
       { new: true, runValidators: true }
     );
     if (!company) return res.status(404).json({ success: false, message: 'Company not found' });
+    indexCompanyVector(company);
     res.json({ success: true, data: company });
   } catch (err) {
     res.status(400).json({ success: false, message: err.message });

@@ -26,6 +26,7 @@ import Notifications from './pages/Notifications';
 import LandingPage from './pages/LandingPage';
 import CampusDrives from './pages/CampusDrives';
 import CompanyPrepHub from './pages/CompanyPrepHub';
+import PlacementCopilot from './pages/PlacementCopilot';
 
 
 const ThemedToast = () => {
@@ -65,6 +66,7 @@ const AppRoutes = () => {
         {/* These only render when user is logged in (Layout renders Outlet) */}
         <Route index element={<Dashboard />} />
         <Route path="drives" element={<CampusDrives />} />
+        <Route path="copilot" element={<PlacementCopilot />} />
         <Route path="prep" element={<CompanyPrepHub />} />
         <Route path="students" element={<Students />} />
         <Route path="students/:id" element={<StudentDetail />} />

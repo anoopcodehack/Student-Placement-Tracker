@@ -9,7 +9,7 @@ const TYPES = ['MNC','Startup','PSU','SME'];
 
 export default function AddCompany() {
   const [form, setForm] = useState({
-    name:'', industry:'IT', type:'MNC', website:'', description:'',
+    name:'', industry:'IT', type:'MNC', website:'', description:'', jobDescription:'',
     visitDate:'', roles:'',
     packageRange:{ min:'', max:'' },
     eligibilityCriteria:{ minCGPA:6.0, maxBacklogs:0, branches:[] },
@@ -118,8 +118,18 @@ export default function AddCompany() {
                 </div>
                 <div className="col-12">
                   <label className="form-label">Description</label>
-                  <textarea className="form-control" rows={3} placeholder="Brief about the company, work culture, job profile..."
+                  <textarea className="form-control" rows={2} placeholder="Brief about the company, work culture, job profile..."
                     value={form.description} onChange={e=>setForm({...form,description:e.target.value})} />
+                </div>
+                <div className="col-12">
+                  <label className="form-label">
+                    Full Job Description (JD)
+                    <span style={{color:'#059669',fontWeight:600,fontSize:'0.75rem',marginLeft:8}}>
+                      <i className="bi bi-cpu me-1"></i>Indexed automatically into MongoDB Vector Store for AI RAG Copilot
+                    </span>
+                  </label>
+                  <textarea className="form-control" rows={4} placeholder="Paste required tech stack (e.g. AWS, DynamoDB, Redis, System Design, DSA, Microservices) for semantic resume gap analysis..."
+                    value={form.jobDescription} onChange={e=>setForm({...form,jobDescription:e.target.value})} />
                 </div>
               </div>
             </div>

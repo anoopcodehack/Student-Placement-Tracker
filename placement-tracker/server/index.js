@@ -78,6 +78,7 @@ app.use('/api/interviews', require('./routes/interviews'));
 app.use('/api/stats', require('./routes/stats'));
 app.use('/api/contact', require('./routes/contact'));
 app.use('/api/ats', require('./routes/ats'));
+app.use('/api/copilot', require('./routes/copilot'));
 app.use('/api/mock-interview', require('./routes/mockInterview'));
 app.use('/api/eligibility', require('./routes/eligibility'));
 app.use('/api/applications', require('./routes/applications'));

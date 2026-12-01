@@ -712,7 +712,14 @@ export default function CampusDrives() {
                   </div>
 
                   {/* Actions based on role */}
-                  <div className="d-flex align-items-center gap-2">
+                  <div className="d-flex flex-wrap align-items-center gap-2">
+                    <Link
+                      to={`/copilot?companyId=${drive._id}`}
+                      className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
+                      title="Analyze Resume vs JD with RAG AI Copilot"
+                    >
+                      <i className="bi bi-cpu-fill"></i> AI JD Gap
+                    </Link>
                     {/* Admin Actions */}
                     {isAdmin && (
                       <>

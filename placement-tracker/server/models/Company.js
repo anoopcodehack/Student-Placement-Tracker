@@ -23,6 +23,7 @@ const companySchema = new mongoose.Schema({
   },
   studentsHired: { type: Number, default: 0 },
   description: { type: String },
+  jobDescription: { type: String, default: '' },
   // High-Concurrency Flash Drive Registration Parameters
   isFlashDrive: { type: Boolean, default: false },
   maxSlots: { type: Number, default: 0 }, // 0 = unlimited
