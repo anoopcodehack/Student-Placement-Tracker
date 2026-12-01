@@ -1,12 +1,12 @@
 const express = require('express');
 const router = express.Router();
 const { protect } = require('../middleware/auth');
-const { GoogleGenerativeAI } = require('@google/generative-ai');
 const multer = require('multer');
 const { extractPdfText } = require('../utils/pdfExtractor');
+const { generateJsonWithGemini } = require('../utils/geminiClient');
+const { runRagCopilotAnalysis } = require('../utils/ragEngine');
 
 const upload = multer({ storage: multer.memoryStorage() });
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 
 router.post('/', protect, upload.single('resume'), async (req, res) => {
   try {
@@ -15,10 +15,7 @@ router.post('/', protect, upload.single('resume'), async (req, res) => {
     if (!req.file) return res.status(400).json({ success: false, message: 'Resume PDF required' });
     if (!jobDescription) return res.status(400).json({ success: false, message: 'Job description required' });
 
-    // Extract text from PDF
     const resumeText = await extractPdfText(req.file.buffer);
-
-    const model = genAI.getGenerativeModel({ model: 'gemini-3.1-flash-lite' });
 
     const prompt = `
 You are an ATS (Applicant Tracking System) expert. Analyze this resume against the job description.
@@ -41,15 +38,36 @@ Respond ONLY with a valid JSON object in this exact format, no extra text:
 }
 `;
 
-    const result = await model.generateContent(prompt);
-    const text = result.response.text();
+    let analysis = await generateJsonWithGemini(prompt);
 
-    // Clean and parse JSON
-    const cleaned = text.replace(/```json|```/g, '').trim();
-    const analysis = JSON.parse(cleaned);
+    if (!analysis || typeof analysis.matchScore !== 'number') {
+      const ragFallback = await runRagCopilotAnalysis({
+        resumeText,
+        jobDescription,
+        companyName: 'Target Role',
+        role: 'Candidate',
+      });
+
+      const score = ragFallback.semanticScore;
+      const matchLevel =
+        score >= 80 ? 'Excellent' :
+        score >= 60 ? 'Good' :
+        score >= 42 ? 'Average' : 'Poor';
+
+      analysis = {
+        matchScore: score,
+        matchLevel,
+        matchedKeywords: ragFallback.matchedSkills,
+        missingKeywords: ragFallback.skillGaps.map(g => g.requiredSkill),
+        strengths: ragFallback.matchedSkills.length > 0
+          ? ragFallback.matchedSkills.slice(0, 3).map(s => `Demonstrated relevant experience with ${s}`)
+          : ['Resume structure parsed cleanly for ATS screening'],
+        improvements: ragFallback.targetedActionPlan.slice(0, 3).map(p => `${p.title}: ${p.action}`),
+        summary: ragFallback.summary,
+      };
+    }
 
     res.json({ success: true, data: analysis });
-
   } catch (err) {
     console.error('ATS Error:', err.message);
     res.status(500).json({ success: false, message: 'ATS analysis failed: ' + err.message });

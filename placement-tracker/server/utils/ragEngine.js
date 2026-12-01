@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const { GEMINI_MODEL_CASCADE } = require('./geminiClient');
 
 const LOCAL_EMBEDDING_DIMS = 128;
 
@@ -888,8 +889,7 @@ Respond ONLY with valid JSON matching this exact schema (no markdown fences):
   ]
 }`;
 
-    const candidateModels = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
-    for (const modelName of candidateModels) {
+    for (const modelName of GEMINI_MODEL_CASCADE) {
       try {
         const llm = genAI.getGenerativeModel({ model: modelName });
         const llmRes = await llm.generateContent(prompt);
