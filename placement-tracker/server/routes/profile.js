@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const User = require('../models/User');
 const Student = require('../models/Student');
+const Placement = require('../models/Placement');
 const { ensureStudentForUser } = require('../utils/studentHelper');
 const { protect } = require('../middleware/auth');
 const multer = require('multer');
@@ -51,16 +52,22 @@ router.get('/', protect, async (req, res) => {
     let user = await User.findById(req.user._id).select('-password');
     let studentData = null;
 
+    let placementCertificate = null;
     if (user.isStudent || (user.rollNo && user.rollNo.trim() !== '') || user.role === 'student') {
       const student = await ensureStudentForUser(user);
       if (student) {
         studentData = await Student.findById(student._id)
           .populate('placementDetails.company', 'name industry');
+        placementCertificate = await Placement.findOne({ student: student._id, isVerified: true })
+          .populate('student', 'name rollNo branch batch')
+          .populate('company', 'name industry type')
+          .sort({ verifiedAt: -1 })
+          .lean();
       }
       user = await User.findById(req.user._id).select('-password');
     }
 
-    res.json({ success: true, data: { user, student: studentData } });
+    res.json({ success: true, data: { user, student: studentData, placementCertificate } });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }

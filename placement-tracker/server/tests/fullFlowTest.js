@@ -27,6 +27,8 @@ const VectorKnowledge = require('../models/VectorKnowledge');
 const CopilotAnalysis = require('../models/CopilotAnalysis');
 const { ensureStudentForUser } = require('../utils/studentHelper');
 const { runRagCopilotAnalysis } = require('../utils/ragEngine');
+const { mintOfferCertificate } = require('../routes/placements');
+const { verifyOfferCertificate } = require('../utils/offerCrypto');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'test_jwt_secret_key_12345';
 
@@ -478,9 +480,51 @@ async function runEnterpriseTestSuite() {
     if (!savedAudit._id) throw new Error('Failed to persist CopilotAnalysis');
     pass('RAG Copilot Action Plan, 5 Questions & Persistence Verified', `Saved Audit ID: ${savedAudit._id}, Sources: ${ragResult.retrievedSources.length}`);
 
+    // ── STEP 9: Cryptographically Verified Offer Letters & Fraud Prevention ──
+    console.log(`\n${colors.bright}[9/9] Testing Cryptographically Verified Offer Letters & Tamper Detection...${colors.reset}`);
+    const mintedPlacement = await mintOfferCertificate(placementRecord, linkedStudent1, driveCompany, adminUser._id);
+    if (!mintedPlacement.isVerified || !mintedPlacement.verificationId || !mintedPlacement.certificateHash || !mintedPlacement.certificateSignature) {
+      throw new Error('mintOfferCertificate failed to populate cryptographic proof fields');
+    }
+    pass('Digital Offer Certificate Signed', `ID: ${mintedPlacement.verificationId}, SHA-256: ${mintedPlacement.certificateHash.slice(0, 12)}...`);
+
+    const authenticCheck = verifyOfferCertificate({
+      verificationId: mintedPlacement.verificationId,
+      placementId: mintedPlacement._id,
+      studentId: linkedStudent1._id,
+      companyId: driveCompany._id,
+      studentName: linkedStudent1.name,
+      companyName: driveCompany.name,
+      role: mintedPlacement.role,
+      offerType: mintedPlacement.offerType,
+      packageLPA: mintedPlacement.package,
+      dateOfOffer: mintedPlacement.dateOfOffer,
+    }, mintedPlacement);
+    if (!authenticCheck.authentic || authenticCheck.status !== 'VERIFIED') {
+      throw new Error(`Expected authentic VERIFIED check, got ${authenticCheck.status}`);
+    }
+    pass('Public Cryptographic Verification Passed', `Status: ${authenticCheck.status} (${authenticCheck.algorithm})`);
+
+    const forgedCheck = verifyOfferCertificate({
+      verificationId: mintedPlacement.verificationId,
+      placementId: mintedPlacement._id,
+      studentId: linkedStudent1._id,
+      companyId: driveCompany._id,
+      studentName: linkedStudent1.name,
+      companyName: driveCompany.name,
+      role: mintedPlacement.role,
+      offerType: mintedPlacement.offerType,
+      packageLPA: 45.0, // Tampered CTC!
+      dateOfOffer: mintedPlacement.dateOfOffer,
+    }, mintedPlacement);
+    if (forgedCheck.authentic || forgedCheck.status !== 'TAMPERED') {
+      throw new Error('Failed to catch forged CTC tampering');
+    }
+    pass('Forged CTC Tampering Blocked', `Detected tampered package (16.5 -> 45.0 LPA) -> Status: ${forgedCheck.status}`);
+
     console.log(`\n${colors.bright}${colors.green}══════════════════════════════════════════════════════════════════════════════════════${colors.reset}`);
-    console.log(`${colors.bright}${colors.green}  ✔ ALL 8 ENTERPRISE INTEGRATION TEST SUITES PASSED FLAWLESSLY!${colors.reset}`);
-    console.log(`${colors.dim}  Verified: Auth, Roles, Drives, 1-Click Apply, Prep Bank, NAAC Audit, Security, RAG Copilot${colors.reset}`);
+    console.log(`${colors.bright}${colors.green}  ✔ ALL 9 ENTERPRISE INTEGRATION TEST SUITES PASSED FLAWLESSLY!${colors.reset}`);
+    console.log(`${colors.dim}  Verified: Auth, Roles, Drives, 1-Click Apply, Prep Bank, NAAC Audit, Security, RAG, Crypto Offers${colors.reset}`);
     console.log(`${colors.bright}${colors.green}══════════════════════════════════════════════════════════════════════════════════════${colors.reset}\n`);
 
   } catch (error) {

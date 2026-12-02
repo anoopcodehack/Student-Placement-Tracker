@@ -6,6 +6,7 @@ import { toast } from 'react-toastify';
 import { useAuth } from '../context/AuthContext';
 import ATSScorer from '../components/ATSScorer';
 import MockInterview from '../components/MockInterview';
+import OfferCertificateModal from '../components/OfferCertificateModal';
 import { API_BASE_URL } from '../utils/runtimeConfig';
 
 const cgpaColor = c => c >= 8 ? '#059669' : c >= 6 ? '#d97706' : '#dc2626';
@@ -22,6 +23,8 @@ export default function Profile() {
   const fileInputRef = useRef(null);
   const [profile, setProfile]   = useState(null);
   const [student, setStudent]   = useState(null);
+  const [placementCert, setPlacementCert] = useState(null);
+  const [showCertModal, setShowCertModal] = useState(false);
   const [loading, setLoading]   = useState(true);
   const [activeTab, setActiveTab] = useState('profile');
   const [editForm, setEditForm] = useState({ name: '', phone: '', linkedin: '', github: '' });
@@ -35,9 +38,10 @@ export default function Profile() {
   useEffect(() => {
     axios.get('/api/profile')
       .then(res => {
-        const { user: u, student: s } = res.data.data;
+        const { user: u, student: s, placementCertificate: cert } = res.data.data;
         setProfile(u);
         setStudent(s);
+        setPlacementCert(cert || null);
         setEditForm({
           name:     u.name || '',
           phone:    s?.phone    || '',
@@ -632,6 +636,38 @@ export default function Profile() {
                       </div>
                     ))}
                   </div>
+
+                  {/* Cryptographic Digital Offer Certificate Card */}
+                  {placementCert?.verificationId && (
+                    <div className="mt-4 p-3 rounded border" style={{ background: '#f0fdf4', borderColor: '#bbf7d0' }}>
+                      <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                        <div>
+                          <div style={{ fontWeight: 800, fontSize: '0.88rem', color: '#14532d' }}>
+                            <i className="bi bi-patch-check-fill me-1"></i>
+                            Cryptographically Verified Offer Certificate
+                          </div>
+                          <div style={{ fontSize: '0.76rem', color: '#166534' }}>
+                            ID: <strong>{placementCert.verificationId}</strong> · Signed with SHA-256 + HMAC-SHA256
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-success"
+                          style={{ background: '#1f5c3a', borderColor: '#1f5c3a' }}
+                          onClick={() => setShowCertModal(true)}
+                        >
+                          <i className="bi bi-qr-code me-1"></i>View Certificate &amp; QR
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {showCertModal && placementCert && (
+                    <OfferCertificateModal
+                      placement={placementCert}
+                      onClose={() => setShowCertModal(false)}
+                    />
+                  )}
                 </>
               ) : (
                 // Not placed

@@ -5,6 +5,7 @@ import { toast } from 'react-toastify';
 import { useAuth } from '../context/AuthContext';
 import ConfirmModal from '../components/ConfirmModal';
 import NAACReportModal from '../components/NAACReportModal';
+import OfferCertificateModal from '../components/OfferCertificateModal';
 
 const pkgColor = p => p>=20?'#6b4a9a':p>=10?'#1f5c3a':p>=5?'#6fb58c':'#647861';
 const COMPANY_LOGOS = {
@@ -19,6 +20,9 @@ export default function Placements() {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState({ offerType:'', status:'' });
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [revokeTarget, setRevokeTarget] = useState(null);
+  const [certModalPlacement, setCertModalPlacement] = useState(null);
+  const [issuingId, setIssuingId] = useState(null);
   const [showNAACModal, setShowNAACModal] = useState(false);
   const { isAdmin } = useAuth();
 
@@ -45,6 +49,34 @@ export default function Placements() {
     } catch (err) { toast.error(err.response?.data?.message || 'Delete failed'); }
   };
 
+  const handleIssueCertificate = async (placement) => {
+    setIssuingId(placement._id);
+    try {
+      const res = await axios.post(`/api/placements/${placement._id}/issue-certificate`);
+      toast.success(res.data.message || 'Digital Offer Certificate signed!');
+      setCertModalPlacement(res.data.data);
+      fetchPlacements();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to issue certificate');
+    } finally {
+      setIssuingId(null);
+    }
+  };
+
+  const handleRevokeCertificate = async () => {
+    if (!revokeTarget) return;
+    try {
+      const res = await axios.patch(`/api/placements/${revokeTarget._id}/revoke-certificate`, {
+        reason: 'Revoked by Placement Cell Administration',
+      });
+      toast.warning(res.data.message || 'Certificate revoked');
+      setRevokeTarget(null);
+      fetchPlacements();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to revoke certificate');
+    }
+  };
+
   const avgPkg = placements.length
     ? (placements.reduce((s,p)=>s+p.package,0)/placements.length).toFixed(1)
     : 0;
@@ -57,7 +89,15 @@ export default function Placements() {
           <h1 className="page-title">Placements</h1>
           <p className="page-sub">{placements.length} records · Avg ₹{avgPkg} LPA · Max ₹{maxPkg} LPA</p>
         </div>
-        <div className="d-flex align-items-center gap-2">
+        <div className="d-flex align-items-center gap-2 flex-wrap">
+          <Link
+            to="/verify"
+            target="_blank"
+            rel="noreferrer"
+            className="btn btn-outline-primary d-inline-flex align-items-center gap-1"
+          >
+            <i className="bi bi-qr-code-scan"></i> Verify Portal
+          </Link>
           <button
             type="button"
             className="btn btn-outline-success d-inline-flex align-items-center gap-1"
@@ -79,7 +119,7 @@ export default function Placements() {
           { label:'Total Offers', val:placements.length, icon:'bi-award-fill', bg:'#e6eada', color:'#1f5c3a' },
           { label:'Avg Package', val:`₹${avgPkg} LPA`, icon:'bi-currency-rupee', bg:'#fffbeb', color:'#d97706' },
           { label:'Highest Pkg', val:`₹${maxPkg} LPA`, icon:'bi-star-fill', bg:'#f5f3ff', color:'#7c3aed' },
-          { label:'FTE Offers', val:placements.filter(p=>p.offerType==='FTE').length, icon:'bi-briefcase-fill', bg:'#f0fdf4', color:'#059669' },
+          { label:'Signed Certs', val:placements.filter(p=>p.isVerified && !p.isRevoked).length, icon:'bi-patch-check-fill', bg:'#f0fdf4', color:'#059669' },
         ].map((s,i)=>(
           <div key={i} className="col-6 col-md-3">
             <div className="stat-card">
@@ -130,9 +170,9 @@ export default function Placements() {
                   <th>Role</th>
                   <th>Package</th>
                   <th>Type</th>
-                  <th>Location</th>
                   <th>Date</th>
                   <th>Status</th>
+                  <th>Digital Certificate</th>
                   {isAdmin && <th>Action</th>}
                 </tr>
               </thead>
@@ -176,7 +216,6 @@ export default function Placements() {
                         color:p.offerType==='FTE'?'#166534':p.offerType==='Intern'?'#1e40af':'#5b21b6'
                       }}>{p.offerType}</span>
                     </td>
-                    <td style={{fontSize:'0.8rem',color:'#64748b'}}>{p.location||'—'}</td>
                     <td style={{fontSize:'0.8rem',color:'#64748b'}}>{fmtDate(p.dateOfOffer)}</td>
                     <td>
                       <span style={{
@@ -184,6 +223,46 @@ export default function Placements() {
                         background:p.status==='Confirmed'?'#dcfce7':p.status==='Pending'?'#fffbeb':'#fee2e2',
                         color:p.status==='Confirmed'?'#166534':p.status==='Pending'?'#92400e':'#991b1b'
                       }}>{p.status}</span>
+                    </td>
+                    <td>
+                      {p.isVerified && p.verificationId ? (
+                        <div className="d-flex align-items-center gap-1 flex-wrap">
+                          <button
+                            type="button"
+                            className={`btn btn-sm ${p.isRevoked ? 'btn-outline-danger' : 'btn-outline-success'} d-inline-flex align-items-center gap-1`}
+                            style={{ fontSize: '0.72rem', padding: '3px 9px' }}
+                            onClick={() => setCertModalPlacement(p)}
+                            title="View Cryptographic QR & Download Signed PDF"
+                          >
+                            <i className={`bi ${p.isRevoked ? 'bi-shield-x' : 'bi-qr-code'}`}></i>
+                            {p.isRevoked ? 'Revoked' : p.verificationId}
+                          </button>
+                          {isAdmin && !p.isRevoked && (
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-outline-warning"
+                              style={{ fontSize: '0.7rem', padding: '3px 7px' }}
+                              onClick={() => setRevokeTarget(p)}
+                              title="Revoke Offer Certificate"
+                            >
+                              <i className="bi bi-slash-circle"></i>
+                            </button>
+                          )}
+                        </div>
+                      ) : isAdmin ? (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
+                          style={{ fontSize: '0.72rem', padding: '3px 9px' }}
+                          disabled={issuingId === p._id}
+                          onClick={() => handleIssueCertificate(p)}
+                        >
+                          <i className="bi bi-patch-check"></i>
+                          {issuingId === p._id ? 'Signing...' : 'Verify & Sign'}
+                        </button>
+                      ) : (
+                        <span style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Pending signature</span>
+                      )}
                     </td>
                     {isAdmin && (
                       <td>
@@ -208,6 +287,20 @@ export default function Placements() {
         onConfirm={handleDelete}
         onCancel={()=>setDeleteTarget(null)}
         confirmText="Remove"
+      />
+
+      <ConfirmModal
+        show={!!revokeTarget}
+        title="Revoke Digital Offer Certificate"
+        message={`Revoke certificate "${revokeTarget?.verificationId}" for "${revokeTarget?.student?.name}"? Public QR scans will immediately mark it REVOKED.`}
+        onConfirm={handleRevokeCertificate}
+        onCancel={()=>setRevokeTarget(null)}
+        confirmText="Revoke Certificate"
+      />
+
+      <OfferCertificateModal
+        placement={certModalPlacement}
+        onClose={() => setCertModalPlacement(null)}
       />
 
       <NAACReportModal

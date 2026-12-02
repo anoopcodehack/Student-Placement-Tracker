@@ -27,6 +27,7 @@ import LandingPage from './pages/LandingPage';
 import CampusDrives from './pages/CampusDrives';
 import CompanyPrepHub from './pages/CompanyPrepHub';
 import PlacementCopilot from './pages/PlacementCopilot';
+import VerifyOffer from './pages/VerifyOffer';
 
 
 const ThemedToast = () => {
@@ -89,6 +90,10 @@ const AppRoutes = () => {
         path="/login"
         element={user ? <Navigate to="/" replace /> : <Login />}
       />
+
+      {/* ── Public Offer Verification Route (for Recruiters / HR / Auditors) ── */}
+      <Route path="/verify" element={<VerifyOffer />} />
+      <Route path="/verify/:verificationId" element={<VerifyOffer />} />
 
       {/* ── 404 ── */}
       <Route path="*" element={<NotFound />} />

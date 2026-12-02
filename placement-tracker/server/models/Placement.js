@@ -10,6 +10,23 @@ const placementSchema = new mongoose.Schema({
   location: { type: String },
   status: { type: String, enum: ['Confirmed', 'Pending', 'Rejected'], default: 'Confirmed' },
   notes: { type: String },
+
+  // Cryptographically Verified Offer Certificate Metadata
+  verificationId: {
+    type: String,
+    unique: true,
+    sparse: true,
+    trim: true,
+    uppercase: true,
+    index: true,
+  },
+  certificateHash: { type: String, default: '' },
+  certificateSignature: { type: String, default: '' },
+  isVerified: { type: Boolean, default: false },
+  isRevoked: { type: Boolean, default: false },
+  revokedReason: { type: String, default: '' },
+  verifiedAt: { type: Date },
+  verifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
 }, { timestamps: true });
 
 module.exports = mongoose.model('Placement', placementSchema);

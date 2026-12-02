@@ -1088,6 +1088,10 @@ export default function LandingPage() {
                 <span className="pt-link-arrow"><ChevronRight size={13} strokeWidth={2.5} /></span>
                 <span>Login</span>
               </div>
+              <div onClick={() => goTo("/verify")} className="pt-footer-link">
+                <span className="pt-link-arrow"><ChevronRight size={13} strokeWidth={2.5} /></span>
+                <span>Verify Offer Letter</span>
+              </div>
               <div onClick={() => scrollToId("inquiry")} className="pt-footer-link">
                 <span className="pt-link-arrow"><ChevronRight size={13} strokeWidth={2.5} /></span>
                 <span>Placement inquiry</span>
