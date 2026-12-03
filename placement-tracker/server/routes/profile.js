@@ -31,19 +31,13 @@ const upload = multer({
   limits: { fileSize: 10 * 1024 * 1024 } // 10MB max
 });
 
-const imageStorage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, profileDir),
-  filename: (req, file, cb) => {
-    cb(null, `profile_${req.user._id}_${Date.now()}${path.extname(file.originalname).toLowerCase()}`);
-  }
-});
 const uploadProfileImage = multer({
-  storage: imageStorage,
+  storage: multer.memoryStorage(),
   fileFilter: (req, file, cb) => {
     if (file.mimetype.startsWith('image/')) cb(null, true);
     else cb(new Error('Only image files (PNG, JPG, WEBP) allowed!'), false);
   },
-  limits: { fileSize: 5 * 1024 * 1024 } // 5MB max for modern photos
+  limits: { fileSize: 5 * 1024 * 1024 } // 5MB max before persistence
 });
 
 // GET /api/profile — get my profile
@@ -115,17 +109,20 @@ router.post('/resume', protect, upload.single('resume'), async (req, res) => {
   }
 });
 
-// POST /api/profile/avatar - upload profile image
+// POST /api/profile/avatar - upload profile image (stored permanently in MongoDB as Data URI)
 router.post('/avatar', protect, (req, res) => {
   uploadProfileImage.single('avatar')(req, res, async (err) => {
     if (err) {
       return res.status(400).json({ success: false, message: err.message || 'Image upload failed' });
     }
     try {
-      if (!req.file) return res.status(400).json({ success: false, message: 'No image uploaded' });
-      const avatarUrl = `/uploads/profile/${req.file.filename}`;
+      if (!req.file || !req.file.buffer) {
+        return res.status(400).json({ success: false, message: 'No image uploaded' });
+      }
+      const mimeType = req.file.mimetype || 'image/jpeg';
+      const avatarUrl = `data:${mimeType};base64,${req.file.buffer.toString('base64')}`;
       await User.findByIdAndUpdate(req.user._id, { profileImage: avatarUrl });
-      res.json({ success: true, avatarUrl, message: 'Profile image updated!' });
+      res.json({ success: true, avatarUrl, message: 'Profile image saved permanently!' });
     } catch (dbErr) {
       res.status(500).json({ success: false, message: dbErr.message });
     }
@@ -136,7 +133,7 @@ router.post('/avatar', protect, (req, res) => {
 router.delete('/avatar', protect, async (req, res) => {
   try {
     const user = await User.findById(req.user._id).select('profileImage');
-    if (user?.profileImage) {
+    if (user?.profileImage && user.profileImage.startsWith('/uploads/')) {
       const imagePath = path.resolve(__dirname, '..', user.profileImage.replace(/^\/uploads[\\/]/, 'uploads/'));
       if (fs.existsSync(imagePath)) fs.unlinkSync(imagePath);
     }

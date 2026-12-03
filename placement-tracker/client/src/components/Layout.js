@@ -44,7 +44,12 @@ export default function Layout() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [showNAACModal, setShowNAACModal] = useState(false);
+  const [avatarError, setAvatarError] = useState(false);
   const initials = user?.name?.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase() || 'U';
+
+  useEffect(() => {
+    setAvatarError(false);
+  }, [user?.profileImage]);
 
   // Automatically close mobile menu when path changes
   useEffect(() => {
@@ -77,12 +82,12 @@ export default function Layout() {
             onClick={() => navigate('/profile')}
             style={{ width: 34, height: 34, fontSize: '0.8rem', cursor: 'pointer' }}
           >
-            {user?.profileImage ? (
+            {(user?.profileImage && !avatarError) ? (
               <img
                 src={getAvatarUrl(user.profileImage)}
                 alt="Profile"
                 style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }}
-                onError={(e) => { e.target.style.display = 'none'; }}
+                onError={() => setAvatarError(true)}
               />
             ) : initials}
           </div>
@@ -255,12 +260,12 @@ export default function Layout() {
               onClick={() => { setMobileOpen(false); navigate('/profile'); }}
               style={{ cursor: 'pointer' }}
             >
-              {user?.profileImage ? (
+              {(user?.profileImage && !avatarError) ? (
                 <img
                   src={getAvatarUrl(user.profileImage)}
                   alt="Profile"
                   style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }}
-                  onError={(e) => { e.target.style.display = 'none'; }}
+                  onError={() => setAvatarError(true)}
                 />
               ) : initials}
             </div>

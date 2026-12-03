@@ -18,6 +18,33 @@ const getAvatarUrl = (img) => {
   return `${base}${img.startsWith('/') ? '' : '/'}${img}`;
 };
 
+const compressAvatarFile = (file, maxDim = 320, quality = 0.85) =>
+  new Promise((resolve) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+      const w = Math.max(1, Math.round(img.width * scale));
+      const h = Math.max(1, Math.round(img.height * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, w, h);
+      canvas.toBlob(
+        (blob) => resolve(blob || file),
+        'image/jpeg',
+        quality
+      );
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(file);
+    };
+    img.src = objectUrl;
+  });
+
 export default function Profile() {
   const { user, updateUser } = useAuth();
   const fileInputRef = useRef(null);
@@ -32,7 +59,12 @@ export default function Profile() {
   const [showPw, setShowPw]     = useState({ current: false, new: false, confirm: false });
   const [uploading, setUploading] = useState(false);
   const [avatarUploading, setAvatarUploading] = useState(false);
+  const [avatarError, setAvatarError] = useState(false);
   const [saving, setSaving]     = useState(false);
+
+  useEffect(() => {
+    setAvatarError(false);
+  }, [profile?.profileImage]);
 
   // ── Fetch profile on mount ──
   useEffect(() => {
@@ -42,6 +74,9 @@ export default function Profile() {
         setProfile(u);
         setStudent(s);
         setPlacementCert(cert || null);
+        if (user && u.profileImage !== user.profileImage) {
+          updateUser({ ...user, profileImage: u.profileImage || '' });
+        }
         setEditForm({
           name:     u.name || '',
           phone:    s?.phone    || '',
@@ -106,17 +141,20 @@ export default function Profile() {
       return;
     }
 
-    const formData = new FormData();
-    formData.append('avatar', file);
     setAvatarUploading(true);
     try {
+      const optimizedBlob = await compressAvatarFile(file);
+      const formData = new FormData();
+      formData.append('avatar', optimizedBlob, 'avatar.jpg');
+
       const res = await axios.post('/api/profile/avatar', formData, {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
       const nextProfile = { ...profile, profileImage: res.data.avatarUrl };
+      setAvatarError(false);
       setProfile(nextProfile);
       updateUser({ ...user, profileImage: res.data.avatarUrl });
-      toast.success('Profile photo updated successfully!');
+      toast.success('Profile photo saved permanently!');
     } catch (err) {
       toast.error(err.response?.data?.message || 'Image upload failed. Please try again.');
     } finally {
@@ -239,12 +277,12 @@ export default function Profile() {
               >
                 {avatarUploading ? (
                   <span className="spinner-border spinner-border-sm text-light" style={{ width: '1.8rem', height: '1.8rem' }} />
-                ) : profile?.profileImage ? (
+                ) : (profile?.profileImage && !avatarError) ? (
                   <img
                     src={getAvatarUrl(profile.profileImage)}
                     alt="Profile"
                     style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                    onError={(e) => { e.target.style.display = 'none'; }}
+                    onError={() => setAvatarError(true)}
                   />
                 ) : initials}
               </div>
@@ -296,6 +334,12 @@ export default function Profile() {
                 </button>
               )}
             </div>
+            {avatarError && (
+              <div className="mb-3 px-2 py-1 rounded" style={{ background: '#fffbeb', border: '1px solid #fde68a', fontSize: '0.73rem', color: '#92400e' }}>
+                <i className="bi bi-exclamation-circle me-1"></i>
+                Previous photo expired from server storage — upload once more to store it permanently in database.
+              </div>
+            )}
             <h5 style={{ fontFamily: 'Syne,sans-serif', fontWeight: 800, marginBottom: 4 }}>{profile?.name}</h5>
             <p style={{ color: '#64748b', fontSize: '0.85rem', marginBottom: 16 }}>{profile?.email}</p>
 
