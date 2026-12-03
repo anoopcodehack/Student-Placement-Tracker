@@ -1,7 +1,14 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import socket from '../socket';
-import { useAuth } from './AuthContext'; // your existing auth context
+import { useAuth } from './AuthContext';
 import axios from 'axios';
+import { toast } from 'react-toastify';
+import {
+  playAlertChime,
+  getPushPermissionStatus,
+  requestBrowserPushPermission,
+  showBrowserPushNotification,
+} from '../utils/liveAlertEngine';
 
 const NotificationContext = createContext();
 
@@ -9,36 +16,121 @@ export const NotificationProvider = ({ children }) => {
   const { user } = useAuth();
   const [notifications, setNotifications] = useState([]);
   const [unread, setUnread] = useState(0);
+  const [socketConnected, setSocketConnected] = useState(socket.connected);
+  const [onlineUsers, setOnlineUsers] = useState(1);
+  const [soundEnabled, setSoundEnabled] = useState(() => {
+    try { return localStorage.getItem('pt_sound_alerts') !== 'false'; } catch { return true; }
+  });
+  const [pushPermission, setPushPermission] = useState(() => getPushPermissionStatus());
+  const [latestShortlistAlert, setLatestShortlistAlert] = useState(null);
+
+  const soundRef = useRef(soundEnabled);
+  useEffect(() => {
+    soundRef.current = soundEnabled;
+  }, [soundEnabled]);
+
+  const toggleSound = useCallback(() => {
+    setSoundEnabled(prev => {
+      const next = !prev;
+      try { localStorage.setItem('pt_sound_alerts', String(next)); } catch { /* ignore */ }
+      if (next) playAlertChime('ticker');
+      return next;
+    });
+  }, []);
+
+  const enablePushAlerts = useCallback(async () => {
+    const status = await requestBrowserPushPermission();
+    setPushPermission(status);
+    if (status === 'granted') {
+      toast.success('Browser & mobile push alerts enabled!');
+      showBrowserPushNotification({
+        title: 'PlaceTrack Live Alerts Active',
+        body: 'You will now receive instant push notifications for Round Shortlists.',
+      });
+    } else if (status === 'denied') {
+      toast.warning('Push notifications blocked in browser settings');
+    } else if (status === 'unsupported') {
+      toast.info('This browser does not support native Web Push notifications');
+    }
+    return status;
+  }, []);
+
+  const dismissShortlistAlert = useCallback(() => {
+    setLatestShortlistAlert(null);
+  }, []);
 
   useEffect(() => {
-  if (!user) {
-    setNotifications([]);
-    setUnread(0);
-    return undefined;
-  }
+    const handleConnect = () => {
+      setSocketConnected(true);
+      if (user?._id) socket.emit('join', user._id);
+      socket.emit('join_drives');
+    };
+    const handleDisconnect = () => setSocketConnected(false);
+    const handleOnlineCount = (payload) => {
+      if (payload?.onlineUsers != null) setOnlineUsers(payload.onlineUsers);
+    };
 
-  let active = true;
-  axios.get('/api/notifications')
-    .then(({ data }) => {
-      if (!active) return;
-      const history = data.data || [];
-      setNotifications(history);
-      setUnread(history.filter(notification => !notification.read).length);
-    })
-    .catch(() => {});
+    socket.on('connect', handleConnect);
+    socket.on('disconnect', handleDisconnect);
+    socket.on('drives:online_count', handleOnlineCount);
 
-  socket.emit('join', user._id);
-  socket.off('notification');
-  socket.on('notification', (data) => {
-    setNotifications(prev => [data, ...prev]);
-    setUnread(prev => prev + 1);
-  });
+    return () => {
+      socket.off('connect', handleConnect);
+      socket.off('disconnect', handleDisconnect);
+      socket.off('drives:online_count', handleOnlineCount);
+    };
+  }, [user]);
 
-  return () => {
-    active = false;
-    socket.off('notification');
-  };
-}, [user]);
+  useEffect(() => {
+    if (!user) {
+      setNotifications([]);
+      setUnread(0);
+      setLatestShortlistAlert(null);
+      return undefined;
+    }
+
+    let active = true;
+    axios.get('/api/notifications')
+      .then(({ data }) => {
+        if (!active) return;
+        const history = data.data || [];
+        setNotifications(history);
+        setUnread(history.filter(notification => !notification.read).length);
+      })
+      .catch(() => {});
+
+    socket.emit('join', user._id);
+    socket.emit('join_drives');
+
+    const handleNotification = (data) => {
+      setNotifications(prev => [data, ...prev]);
+      setUnread(prev => prev + 1);
+    };
+
+    const handleShortlistPush = (payload) => {
+      setLatestShortlistAlert(payload);
+      if (soundRef.current) {
+        playAlertChime('shortlist');
+      }
+      toast.success(payload.message, {
+        autoClose: 8000,
+      });
+      showBrowserPushNotification({
+        title: `🎯 Shortlisted: ${payload.companyName}`,
+        body: `You are shortlisted for ${payload.roundLabel}!${payload.details ? ` ${payload.details}` : ''}`,
+        tag: `shortlist-${payload.companyId}`,
+      });
+    };
+
+    socket.on('notification', handleNotification);
+    socket.on('drive:shortlist_push', handleShortlistPush);
+
+    return () => {
+      active = false;
+      socket.off('notification', handleNotification);
+      socket.off('drive:shortlist_push', handleShortlistPush);
+    };
+  }, [user]);
 
   const markAllRead = async () => {
     setUnread(0);
@@ -63,7 +155,21 @@ export const NotificationProvider = ({ children }) => {
 
   return (
     <NotificationContext.Provider
-      value={{ notifications, unread, markAllRead, removeNotification, clearNotifications }}
+      value={{
+        notifications,
+        unread,
+        socketConnected,
+        onlineUsers,
+        soundEnabled,
+        toggleSound,
+        pushPermission,
+        enablePushAlerts,
+        latestShortlistAlert,
+        dismissShortlistAlert,
+        markAllRead,
+        removeNotification,
+        clearNotifications,
+      }}
     >
       {children}
     </NotificationContext.Provider>

@@ -1,8 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import { toast } from 'react-toastify';
 import { exportToExcel } from '../utils/exportUtils';
 import { API_BASE_URL } from '../utils/runtimeConfig';
+
+const STATUS_BADGES = {
+  applied:     { bg: '#e2e8f0', color: '#334155', label: 'Applied' },
+  shortlisted: { bg: '#fef3c7', color: '#b45309', label: 'Shortlisted' },
+  in_progress: { bg: '#dbeafe', color: '#1d4ed8', label: 'In Progress' },
+  selected:    { bg: '#dcfce7', color: '#166534', label: 'Selected' },
+  rejected:    { bg: '#fee2e2', color: '#991b1b', label: 'Rejected' },
+};
 
 export default function DriveApplicantsModal({ companyId, companyName, onClose }) {
   const [loading, setLoading] = useState(true);
@@ -10,21 +18,29 @@ export default function DriveApplicantsModal({ companyId, companyName, onClose }
   const [search, setSearch] = useState('');
   const [exporting, setExporting] = useState(false);
 
-  useEffect(() => {
+  // Instant Round Shortlist Push Controls
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [roundLabel, setRoundLabel] = useState('Round 2 — Technical Interview');
+  const [roundDetails, setRoundDetails] = useState('');
+  const [pushingShortlist, setPushingShortlist] = useState(false);
+  const [updatingAppId, setUpdatingAppId] = useState(null);
+
+  const fetchApplicants = useCallback(async () => {
     if (!companyId) return;
-    const fetchApplicants = async () => {
-      setLoading(true);
-      try {
-        const res = await axios.get(`/api/applications/company/${companyId}/applicants`);
-        setData(res.data);
-      } catch (err) {
-        toast.error(err.response?.data?.message || 'Failed to fetch applicants');
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchApplicants();
+    setLoading(true);
+    try {
+      const res = await axios.get(`/api/applications/company/${companyId}/applicants`);
+      setData(res.data);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to fetch applicants');
+    } finally {
+      setLoading(false);
+    }
   }, [companyId]);
+
+  useEffect(() => {
+    fetchApplicants();
+  }, [fetchApplicants]);
 
   const filteredApplicants = (data.data || []).filter(app => {
     if (!search.trim()) return true;
@@ -36,6 +52,68 @@ export default function DriveApplicantsModal({ companyId, companyName, onClose }
       (app.email && app.email.toLowerCase().includes(q))
     );
   });
+
+  const toggleSelect = (appId) => {
+    setSelectedIds(prev => (
+      prev.includes(appId) ? prev.filter(id => id !== appId) : [...prev, appId]
+    ));
+  };
+
+  const selectAllApplied = () => {
+    const appliedIds = filteredApplicants.map(a => a.applicationId);
+    setSelectedIds(prev => (prev.length === appliedIds.length ? [] : appliedIds));
+  };
+
+  const selectByMinCgpa = (cutoff = 7.5) => {
+    const matched = filteredApplicants
+      .filter(a => Number(a.cgpa) >= cutoff)
+      .map(a => a.applicationId);
+    setSelectedIds(matched);
+    toast.info(`Selected ${matched.length} candidate(s) with CGPA >= ${cutoff}`);
+  };
+
+  const handlePushShortlist = async () => {
+    if (selectedIds.length === 0) {
+      toast.warning('Select at least one candidate checkbox first');
+      return;
+    }
+    setPushingShortlist(true);
+    try {
+      const res = await axios.post(`/api/applications/company/${companyId}/shortlist`, {
+        applicationIds: selectedIds,
+        roundLabel: roundLabel.trim() || 'Round 2 — Technical Interview',
+        details: roundDetails.trim(),
+      });
+      toast.success(res.data.message || 'Round shortlist pushed live via WebSocket!');
+      setSelectedIds([]);
+      await fetchApplicants();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to push shortlist');
+    } finally {
+      setPushingShortlist(false);
+    }
+  };
+
+  const handleStatusChange = async (applicationId, newStatus) => {
+    setUpdatingAppId(applicationId);
+    try {
+      await axios.patch(`/api/applications/${applicationId}/status`, {
+        status: newStatus,
+        roundLabel: roundLabel.trim() || 'Round 2',
+      });
+      toast.success(`Updated candidate status to ${newStatus}`);
+      setData(prev => ({
+        ...prev,
+        data: (prev.data || []).map(a =>
+          a.applicationId === applicationId ? { ...a, status: newStatus } : a
+        ),
+      }));
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Status update failed');
+    } finally {
+      setUpdatingAppId(null);
+    }
+  };
 
   const handleExportExcel = () => {
     if (!data.data || data.data.length === 0) {
@@ -90,7 +168,7 @@ export default function DriveApplicantsModal({ companyId, companyName, onClose }
               <div>
                 <h5 className="modal-title fw-bold d-flex align-items-center gap-2 mb-1" style={{ fontFamily: 'Syne,sans-serif' }}>
                   <i className="bi bi-people-fill text-primary"></i>
-                  {companyName || data.company?.name || 'Company'} — Registered Applicants
+                  {companyName || data.company?.name || 'Company'} — Registered Applicants &amp; Live Shortlist
                 </h5>
                 <p className="text-muted mb-0" style={{ fontSize: '0.85rem' }}>
                   Total Registrations: <strong className="text-dark">{data.total || 0}</strong> students
@@ -102,6 +180,55 @@ export default function DriveApplicantsModal({ companyId, companyName, onClose }
                 </p>
               </div>
               <button type="button" className="btn-close" onClick={onClose} aria-label="Close"></button>
+            </div>
+
+            {/* Instant Round Shortlist Broadcast Console */}
+            <div className="px-4 py-3 border-bottom" style={{ background: '#f0fdf4' }}>
+              <div className="d-flex flex-wrap align-items-end justify-content-between gap-2">
+                <div style={{ flex: 1, minWidth: 200 }}>
+                  <label className="form-label mb-1 fw-bold" style={{ fontSize: '0.72rem', color: '#14532d' }}>
+                    <i className="bi bi-broadcast me-1"></i>Round Shortlist Label (WebSocket Push)
+                  </label>
+                  <input
+                    type="text"
+                    className="form-control form-control-sm"
+                    value={roundLabel}
+                    onChange={e => setRoundLabel(e.target.value)}
+                    placeholder="e.g. Round 2 — Technical Interview"
+                  />
+                </div>
+                <div style={{ flex: 1, minWidth: 200 }}>
+                  <label className="form-label mb-1 fw-bold" style={{ fontSize: '0.72rem', color: '#14532d' }}>
+                    Instructions / Room / Meet Link (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    className="form-control form-control-sm"
+                    value={roundDetails}
+                    onChange={e => setRoundDetails(e.target.value)}
+                    placeholder="e.g. Report at Placement Hall 2 at 2:30 PM"
+                  />
+                </div>
+                <div className="d-flex gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-success"
+                    onClick={() => selectByMinCgpa(7.5)}
+                    disabled={loading || filteredApplicants.length === 0}
+                  >
+                    Auto-Select CGPA ≥ 7.5
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-warning fw-bold d-inline-flex align-items-center gap-1"
+                    onClick={handlePushShortlist}
+                    disabled={pushingShortlist || selectedIds.length === 0}
+                  >
+                    <i className="bi bi-send-exclamation-fill"></i>
+                    {pushingShortlist ? 'Pushing Live...' : `Push Shortlist Live (${selectedIds.length})`}
+                  </button>
+                </div>
+              </div>
             </div>
 
             {/* Sub-bar: Search & Actions */}
@@ -119,6 +246,14 @@ export default function DriveApplicantsModal({ companyId, companyName, onClose }
               </div>
 
               <div className="d-flex align-items-center gap-2">
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-secondary"
+                  onClick={selectAllApplied}
+                  disabled={loading || filteredApplicants.length === 0}
+                >
+                  {selectedIds.length === filteredApplicants.length && filteredApplicants.length > 0 ? 'Unselect All' : 'Select All'}
+                </button>
                 <button
                   type="button"
                   className="btn btn-sm btn-success d-inline-flex align-items-center gap-1"
@@ -156,16 +291,21 @@ export default function DriveApplicantsModal({ companyId, companyName, onClose }
                   <table className="table table-hover align-middle mb-0" style={{ fontSize: '0.875rem' }}>
                     <thead className="table-light text-muted" style={{ fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                       <tr>
-                        <th style={{ width: 50 }} className="ps-4">#</th>
+                        <th style={{ width: 40 }} className="ps-4">
+                          <input
+                            type="checkbox"
+                            className="form-check-input"
+                            checked={filteredApplicants.length > 0 && selectedIds.length === filteredApplicants.length}
+                            onChange={selectAllApplied}
+                          />
+                        </th>
                         <th>USN / Roll No</th>
                         <th>Student Name</th>
-                        <th>Branch & Batch</th>
+                        <th>Branch &amp; Batch</th>
                         <th>CGPA</th>
                         <th>Backlogs</th>
-                        <th>10th / 12th</th>
-                        <th>Contact</th>
+                        <th>Status / Push</th>
                         <th>Resume</th>
-                        <th>Applied On</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -174,9 +314,17 @@ export default function DriveApplicantsModal({ companyId, companyName, onClose }
                         if (resumeUrl && !resumeUrl.startsWith('http')) {
                           resumeUrl = `${API_BASE_URL}${resumeUrl}`;
                         }
+                        const badge = STATUS_BADGES[app.status] || STATUS_BADGES.applied;
                         return (
                           <tr key={app.applicationId || idx}>
-                            <td className="ps-4 text-muted fw-semibold">{idx + 1}</td>
+                            <td className="ps-4">
+                              <input
+                                type="checkbox"
+                                className="form-check-input"
+                                checked={selectedIds.includes(app.applicationId)}
+                                onChange={() => toggleSelect(app.applicationId)}
+                              />
+                            </td>
                             <td>
                               <span className="badge bg-light text-dark border font-monospace">
                                 {app.rollNo}
@@ -208,12 +356,25 @@ export default function DriveApplicantsModal({ companyId, companyName, onClose }
                               )}
                             </td>
                             <td>
-                              <span className="text-muted" style={{ fontSize: '0.8rem' }}>
-                                {app.tenthPercent} / {app.twelfthPercent}
-                              </span>
-                            </td>
-                            <td>
-                              <div style={{ fontSize: '0.8rem' }}>{app.phone || '—'}</div>
+                              <select
+                                className="form-select form-select-sm"
+                                style={{
+                                  width: 130,
+                                  fontSize: '0.75rem',
+                                  fontWeight: 700,
+                                  backgroundColor: badge.bg,
+                                  color: badge.color,
+                                }}
+                                value={app.status || 'applied'}
+                                disabled={updatingAppId === app.applicationId}
+                                onChange={(e) => handleStatusChange(app.applicationId, e.target.value)}
+                              >
+                                <option value="applied">Applied</option>
+                                <option value="shortlisted">Shortlisted</option>
+                                <option value="in_progress">In Progress</option>
+                                <option value="selected">Selected</option>
+                                <option value="rejected">Rejected</option>
+                              </select>
                             </td>
                             <td>
                               {resumeUrl ? (
@@ -229,9 +390,6 @@ export default function DriveApplicantsModal({ companyId, companyName, onClose }
                               ) : (
                                 <span className="text-muted" style={{ fontSize: '0.75rem' }}>None</span>
                               )}
-                            </td>
-                            <td className="text-muted" style={{ fontSize: '0.8rem' }}>
-                              {app.appliedAt ? new Date(app.appliedAt).toLocaleDateString() : '—'}
                             </td>
                           </tr>
                         );

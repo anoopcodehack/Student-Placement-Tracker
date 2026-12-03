@@ -5,6 +5,7 @@ import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { Sun, Moon } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { useNotifications } from '../context/NotificationProvider';
 import NotificationBell from './NotificationBell';
 import NAACReportModal from './NAACReportModal';
 import { API_BASE_URL } from '../utils/runtimeConfig';
@@ -39,6 +40,7 @@ const adminNav = [
 export default function Layout() {
   const { user, logout, isAdmin } = useAuth();
   const { isDark, toggleTheme } = useTheme();
+  const { latestShortlistAlert, dismissShortlistAlert } = useNotifications() || {};
   const navigate = useNavigate();
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
@@ -292,6 +294,53 @@ export default function Layout() {
       </aside>
 
       <main className={`main-content ${collapsed ? 'collapsed' : ''}`}>
+        {latestShortlistAlert && (
+          <div
+            className="mb-3 p-3 rounded-3 d-flex flex-wrap align-items-center justify-content-between gap-2 shadow-sm"
+            style={{
+              background: 'linear-gradient(135deg, #153f28 0%, #1f5c3a 100%)',
+              color: '#fff',
+              border: '1px solid rgba(159, 230, 190, 0.4)',
+            }}
+          >
+            <div className="d-flex align-items-center gap-3">
+              <div style={{
+                width: 38, height: 38, borderRadius: 10, background: 'rgba(159, 230, 190, 0.2)',
+                color: '#9fe6be', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem', flexShrink: 0,
+              }}>
+                <i className="bi bi-broadcast"></i>
+              </div>
+              <div>
+                <div style={{ fontWeight: 800, fontSize: '0.88rem', color: '#9fe6be' }}>
+                  LIVE SHORTLIST PUSH — {latestShortlistAlert.companyName}
+                </div>
+                <div style={{ fontSize: '0.84rem' }}>
+                  {latestShortlistAlert.message}
+                </div>
+              </div>
+            </div>
+            <div className="d-flex align-items-center gap-2">
+              <button
+                type="button"
+                className="btn btn-sm btn-light fw-semibold"
+                onClick={() => {
+                  navigate('/drives');
+                  dismissShortlistAlert();
+                }}
+              >
+                View Drives
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-light"
+                onClick={dismissShortlistAlert}
+                aria-label="Dismiss shortlist alert"
+              >
+                <i className="bi bi-x-lg"></i>
+              </button>
+            </div>
+          </div>
+        )}
         <Outlet />
       </main>
 

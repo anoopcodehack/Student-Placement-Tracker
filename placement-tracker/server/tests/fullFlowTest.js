@@ -29,6 +29,8 @@ const { ensureStudentForUser } = require('../utils/studentHelper');
 const { runRagCopilotAnalysis } = require('../utils/ragEngine');
 const { mintOfferCertificate } = require('../routes/placements');
 const { verifyOfferCertificate } = require('../utils/offerCrypto');
+const Notification = require('../models/Notification');
+const { emitDriveTickerUpdate, emitRoundShortlistPush } = require('../socket/socketHandler');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'test_jwt_secret_key_12345';
 
@@ -522,9 +524,47 @@ async function runEnterpriseTestSuite() {
     }
     pass('Forged CTC Tampering Blocked', `Detected tampered package (16.5 -> 45.0 LPA) -> Status: ${forgedCheck.status}`);
 
+    // ── STEP 10: Real-Time WebSocket Event Stream & Round Shortlist Push ──
+    console.log(`\n${colors.bright}[10/10] Testing Real-Time WebSocket Live Ticker & Round Shortlist Push...${colors.reset}`);
+    const broadcastLog = [];
+    const roomPushLog = [];
+    const mockSocketIo = {
+      emit: (eventName, payload) => broadcastLog.push({ eventName, payload }),
+      to: (roomId) => ({
+        emit: (eventName, payload) => roomPushLog.push({ roomId, eventName, payload }),
+      }),
+    };
+
+    const tickerEvent = emitDriveTickerUpdate(mockSocketIo, {
+      companyId: driveCompany._id,
+      companyName: driveCompany.name,
+      applicantsCount: 42,
+      registeredCount: 42,
+      maxSlots: 100,
+      slotsRemaining: 58,
+      isSlotFull: false,
+    });
+    if (broadcastLog.length !== 1 || broadcastLog[0].eventName !== 'drive:ticker_update' || tickerEvent.recentDeltaText !== '42 students applied just now') {
+      throw new Error('Live drive ticker WebSocket broadcast failed');
+    }
+    pass('Live Drive Ticker WebSocket Broadcast Verified', `Event: ${broadcastLog[0].eventName} -> "${tickerEvent.recentDeltaText}"`);
+
+    const savedShortlistNotif = await emitRoundShortlistPush(mockSocketIo, {
+      userId: studentUser1._id.toString(),
+      companyId: driveCompany._id,
+      companyName: driveCompany.name,
+      roundLabel: 'Round 2 — Technical Interview',
+      details: 'Placement Hall 1 at 2:00 PM',
+    });
+    const dbNotif = await Notification.findById(savedShortlistNotif._id);
+    if (!dbNotif || dbNotif.type !== 'shortlist' || roomPushLog.length !== 2 || roomPushLog[1].eventName !== 'drive:shortlist_push') {
+      throw new Error('Round Shortlist Push persistence or Socket room delivery failed');
+    }
+    pass('Instant Round Shortlist Push & Persistence Verified', `Room: ${studentUser1._id}, Round: "Round 2 — Technical Interview"`);
+
     console.log(`\n${colors.bright}${colors.green}══════════════════════════════════════════════════════════════════════════════════════${colors.reset}`);
-    console.log(`${colors.bright}${colors.green}  ✔ ALL 9 ENTERPRISE INTEGRATION TEST SUITES PASSED FLAWLESSLY!${colors.reset}`);
-    console.log(`${colors.dim}  Verified: Auth, Roles, Drives, 1-Click Apply, Prep Bank, NAAC Audit, Security, RAG, Crypto Offers${colors.reset}`);
+    console.log(`${colors.bright}${colors.green}  ✔ ALL 10 ENTERPRISE INTEGRATION TEST SUITES PASSED FLAWLESSLY!${colors.reset}`);
+    console.log(`${colors.dim}  Verified: Auth, Roles, Drives, 1-Click Apply, Prep, NAAC, Security, RAG, Crypto, WebSockets${colors.reset}`);
     console.log(`${colors.bright}${colors.green}══════════════════════════════════════════════════════════════════════════════════════${colors.reset}\n`);
 
   } catch (error) {

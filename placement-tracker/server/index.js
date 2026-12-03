@@ -30,16 +30,34 @@ const io = new Server(server, {
 app.set('io', io);                                    // ← ADD
 
 // ← ADD socket connection handler
+const broadcastOnlineCount = () => {
+  const count = io.engine?.clientsCount || 0;
+  io.emit('drives:online_count', { onlineUsers: count, timestamp: new Date().toISOString() });
+};
+
 io.on('connection', (socket) => {
   console.log('🔌 User connected:', socket.id);
+  broadcastOnlineCount();
 
   socket.on('join', (userId) => {
-    socket.join(userId);
-    console.log(`✅ User ${userId} joined their room`);
+    if (userId) {
+      socket.join(String(userId));
+      console.log(`✅ User ${userId} joined their room`);
+    }
+  });
+
+  socket.on('join_drives', () => {
+    socket.join('drives_live');
+    broadcastOnlineCount();
+  });
+
+  socket.on('ping_live', (cb) => {
+    if (typeof cb === 'function') cb({ ok: true, serverTime: Date.now() });
   });
 
   socket.on('disconnect', () => {
     console.log('❌ User disconnected:', socket.id);
+    broadcastOnlineCount();
   });
 });
 

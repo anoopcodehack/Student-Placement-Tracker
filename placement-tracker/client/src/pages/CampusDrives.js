@@ -3,6 +3,8 @@ import axios from 'axios';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { useAuth } from '../context/AuthContext';
+import { useNotifications } from '../context/NotificationProvider';
+import socket from '../socket';
 import ConfirmModal from '../components/ConfirmModal';
 import DriveApplicantsModal from '../components/DriveApplicantsModal';
 import { exportToExcel } from '../utils/exportUtils';
@@ -33,6 +35,14 @@ const INDUSTRY_COLORS = {
 
 export default function CampusDrives() {
   const { user, isAdmin } = useAuth();
+  const {
+    socketConnected,
+    onlineUsers,
+    soundEnabled,
+    toggleSound,
+    pushPermission,
+    enablePushAlerts,
+  } = useNotifications() || {};
   const [drives, setDrives] = useState([]);
   const [studentInfo, setStudentInfo] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -43,6 +53,8 @@ export default function CampusDrives() {
   const [withdrawingDrive, setWithdrawingDrive] = useState(null);
   const [applicantsModalDrive, setApplicantsModalDrive] = useState(null);
   const [notifyingId, setNotifyingId] = useState(null);
+  const [liveTickerFeed, setLiveTickerFeed] = useState([]);
+  const [livePulseMap, setLivePulseMap] = useState({});
 
   const fetchDrives = useCallback(async () => {
     setLoading(true);
@@ -62,6 +74,85 @@ export default function CampusDrives() {
   useEffect(() => {
     fetchDrives();
   }, [fetchDrives]);
+
+  // Real-time bidirectional Socket.IO event listeners (zero polling)
+  useEffect(() => {
+    socket.emit('join_drives');
+
+    const handleTickerUpdate = (event) => {
+      if (!event?.companyId) return;
+      setDrives(prev => prev.map(d => {
+        if (String(d._id) !== String(event.companyId)) return d;
+        return {
+          ...d,
+          applicantsCount: event.applicantsCount,
+          registeredCount: event.registeredCount,
+          slotsRemaining: event.slotsRemaining,
+          isSlotFull: event.isSlotFull,
+        };
+      }));
+
+      setLivePulseMap(prev => ({
+        ...prev,
+        [event.companyId]: {
+          text: event.recentDeltaText || `${event.applicantsCount} students applied just now`,
+          eventType: event.eventType,
+          timestamp: event.timestamp,
+        },
+      }));
+
+      setLiveTickerFeed(prev => [
+        {
+          id: `${event.companyId}-${Date.now()}`,
+          companyName: event.companyName,
+          text: `${event.companyName}: ${event.recentDeltaText || `${event.applicantsCount} students applied just now`}`,
+          type: event.eventType,
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+        },
+        ...prev.slice(0, 7),
+      ]);
+    };
+
+    const handleRoundAnnounced = (payload) => {
+      if (!payload?.companyId) return;
+      setLiveTickerFeed(prev => [
+        {
+          id: `round-${payload.companyId}-${Date.now()}`,
+          companyName: payload.companyName,
+          text: `🎯 ${payload.companyName}: ${payload.shortlistedCount} students shortlisted for ${payload.roundLabel}!`,
+          type: 'shortlist',
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+        },
+        ...prev.slice(0, 7),
+      ]);
+    };
+
+    const handlePersonalShortlist = (payload) => {
+      if (!payload?.companyId) return;
+      setDrives(prev => prev.map(d => {
+        if (String(d._id) !== String(payload.companyId)) return d;
+        return {
+          ...d,
+          hasApplied: true,
+          application: {
+            ...(d.application || {}),
+            status: 'shortlisted',
+            notes: payload.roundLabel,
+          },
+        };
+      }));
+    };
+
+    socket.on('drive:ticker_update', handleTickerUpdate);
+    socket.on('drive:round_announced', handleRoundAnnounced);
+    socket.on('drive:shortlist_push', handlePersonalShortlist);
+
+    return () => {
+      socket.off('drive:ticker_update', handleTickerUpdate);
+      socket.off('drive:round_announced', handleRoundAnnounced);
+      socket.off('drive:shortlist_push', handlePersonalShortlist);
+    };
+  }, []);
 
   const isStudent = !isAdmin && (user?.isStudent || user?.role === 'student' || Boolean(studentInfo));
 
@@ -348,6 +439,86 @@ export default function CampusDrives() {
       </div>
 
       {/* Filter and Search Bar */}
+      {/* Real-Time WebSocket Event Stream Ticker Bar */}
+      <div
+        className="p-3 mb-4 rounded-3 d-flex flex-wrap align-items-center justify-content-between gap-2 shadow-sm"
+        style={{
+          background: '#112519',
+          color: '#f1f3ea',
+          border: '1px solid rgba(159, 230, 190, 0.2)',
+        }}
+      >
+        <div className="d-flex align-items-center gap-2 flex-wrap" style={{ flex: 1, minWidth: 260 }}>
+          <span
+            className="badge d-inline-flex align-items-center gap-1"
+            style={{
+              background: socketConnected ? 'rgba(16, 185, 129, 0.2)' : 'rgba(245, 158, 11, 0.2)',
+              color: socketConnected ? '#6ee7b7' : '#fcd34d',
+              fontSize: '0.72rem',
+              padding: '5px 10px',
+            }}
+          >
+            <span
+              style={{
+                width: 7, height: 7, borderRadius: '50%',
+                background: socketConnected ? '#10b981' : '#f59e0b',
+                boxShadow: socketConnected ? '0 0 8px #10b981' : 'none',
+                display: 'inline-block',
+              }}
+            />
+            {socketConnected ? 'WebSocket Live' : 'Connecting...'} · {onlineUsers || 1} Online
+          </span>
+          <span style={{ fontSize: '0.8rem', color: '#d1fae5' }}>
+            {liveTickerFeed.length > 0 ? (
+              <>
+                <strong className="me-1">[{liveTickerFeed[0].time}]</strong>
+                {liveTickerFeed[0].text}
+              </>
+            ) : (
+              'Streaming real-time drive applicant counts & instant Round Shortlist pushes...'
+            )}
+          </span>
+        </div>
+
+        <div className="d-flex align-items-center gap-2">
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={toggleSound}
+            style={{
+              background: 'rgba(255,255,255,0.08)',
+              color: soundEnabled ? '#9fe6be' : '#94a3b8',
+              border: '1px solid rgba(255,255,255,0.14)',
+              fontSize: '0.74rem',
+            }}
+            title="Toggle real-time audio chime"
+          >
+            <i className={`bi ${soundEnabled ? 'bi-volume-up-fill' : 'bi-volume-mute-fill'} me-1`}></i>
+            {soundEnabled ? 'Sound On' : 'Muted'}
+          </button>
+
+          {pushPermission !== 'granted' ? (
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={enablePushAlerts}
+              style={{
+                background: '#1f5c3a',
+                color: '#fff',
+                border: '1px solid rgba(159,230,190,0.4)',
+                fontSize: '0.74rem',
+              }}
+            >
+              <i className="bi bi-bell-fill me-1"></i>Enable Push Alerts
+            </button>
+          ) : (
+            <span className="badge" style={{ background: 'rgba(159,230,190,0.16)', color: '#9fe6be', fontSize: '0.72rem', padding: '6px 10px' }}>
+              <i className="bi bi-phone-vibrate me-1"></i>Push Active
+            </span>
+          )}
+        </div>
+      </div>
+
       <div className="card border-0 shadow-sm p-3 mb-4" style={{ borderRadius: 14 }}>
         <div className="d-flex flex-wrap align-items-center justify-content-between gap-3">
           
@@ -543,9 +714,28 @@ export default function CampusDrives() {
                             <strong>₹{drive.packageRange.min} – {drive.packageRange.max} LPA</strong>
                           </div>
                         )}
-                        <div>
+                        <div className="d-flex align-items-center gap-2 flex-wrap">
                           <i className="bi bi-people me-1"></i>
                           <span><strong>{drive.applicantsCount || 0}</strong> applicants registered</span>
+                          {livePulseMap[drive._id] ? (
+                            <span
+                              className="badge"
+                              style={{
+                                background: '#dcfce7',
+                                color: '#166534',
+                                border: '1px solid #86efac',
+                                fontSize: '0.68rem',
+                                fontWeight: 700,
+                              }}
+                            >
+                              <i className="bi bi-broadcast me-1"></i>
+                              {livePulseMap[drive._id].text}
+                            </span>
+                          ) : (drive.applicantsCount > 0 && (
+                            <span className="badge bg-light text-success border" style={{ fontSize: '0.68rem' }}>
+                              Live Tracker
+                            </span>
+                          ))}
                         </div>
                         {drive.website && (
                           <div>
@@ -584,7 +774,11 @@ export default function CampusDrives() {
 
                   {/* Right: Status Pill */}
                   <div className="text-md-end flex-shrink-0">
-                    {drive.hasApplied ? (
+                    {drive.application?.status === 'shortlisted' ? (
+                      <span className="badge px-3 py-2 text-white d-inline-flex align-items-center gap-1 shadow-sm" style={{ background: '#d97706', fontSize: '0.82rem' }}>
+                        <i className="bi bi-stars"></i> Shortlisted ({drive.application?.notes || 'Round 2'})
+                      </span>
+                    ) : drive.hasApplied ? (
                       <span className="badge px-3 py-2 text-white d-inline-flex align-items-center gap-1 shadow-sm" style={{ background: '#1F5C3A', fontSize: '0.82rem' }}>
                         <i className="bi bi-check-circle-fill"></i> Registered
                       </span>
