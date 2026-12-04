@@ -31,6 +31,14 @@ const { mintOfferCertificate } = require('../routes/placements');
 const { verifyOfferCertificate } = require('../utils/offerCrypto');
 const Notification = require('../models/Notification');
 const { emitDriveTickerUpdate, emitRoundShortlistPush } = require('../socket/socketHandler');
+const AuditSnapshot = require('../models/AuditSnapshot');
+const {
+  computeMedianCTC,
+  computeNAACPlacementRate,
+  computeNIRFSalaryStats,
+  signAuditSnapshot,
+  verifyAuditSnapshot,
+} = require('../utils/accreditationAudit');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'test_jwt_secret_key_12345';
 
@@ -562,9 +570,64 @@ async function runEnterpriseTestSuite() {
     }
     pass('Instant Round Shortlist Push & Persistence Verified', `Room: ${studentUser1._id}, Round: "Round 2 — Technical Interview"`);
 
+    // ── STEP 11: NAAC Criterion 5.2.1 & NIRF Statutory Audit + Checksum Verification ──
+    console.log(`\n${colors.bright}[11/11] Testing NAAC/NIRF Statutory Accreditation Metrics & Checksum Seal...${colors.reset}`);
+    const oddMed = computeMedianCTC([7.5, 18.0, 11.0]);
+    const evenMed = computeMedianCTC([8.0, 12.0, 16.5, 22.0]);
+    if (oddMed.medianPackage !== 11 || oddMed.medianMethod !== 'odd_middle') {
+      throw new Error(`Odd median check failed: ${JSON.stringify(oddMed)}`);
+    }
+    if (evenMed.medianPackage !== 14.25 || evenMed.medianMethod !== 'even_average') {
+      throw new Error(`Even median check failed: ${JSON.stringify(evenMed)}`);
+    }
+    const naacRatio = computeNAACPlacementRate(42, 50);
+    if (naacRatio !== 84) throw new Error(`Expected NAAC 5.2.1 rate 84%, got ${naacRatio}`);
+    const nirfSummary = computeNIRFSalaryStats([
+      { package: 8.0, status: 'Confirmed' },
+      { package: 12.0, status: 'Confirmed' },
+      { package: 16.5, status: 'Confirmed' },
+      { package: 22.0, status: 'Confirmed' },
+    ]);
+    const auditPayload = {
+      auditId: 'NAAC-521-2027-INT001',
+      reportRef: 'SCEM/NAAC-5.2.1/INT',
+      batch: 'Batch 2027',
+      branch: 'All',
+      totalStudents: 50,
+      placedStudents: 42,
+      unplacedStudents: 8,
+      placementRate: naacRatio,
+      avgPackage: nirfSummary.avgPackage,
+      medianPackage: nirfSummary.medianPackage,
+      medianMethod: nirfSummary.medianMethod,
+      maxPackage: nirfSummary.maxPackage,
+      totalOffers: nirfSummary.totalConfirmedOffers,
+      totalCompanies: 12,
+      canonicalTimestamp: '2027-05-01T12:00:00Z',
+      branchBreakdown: [{ branch: 'CSE', total: 50, placed: 42, rate: 84, avgPackage: 14.63, medianPackage: 14.25, maxPackage: 22 }],
+    };
+    const sealedCryptAudit = signAuditSnapshot(auditPayload);
+    const savedCryptAudit = await AuditSnapshot.create({
+      auditId: sealedCryptAudit.auditId,
+      reportRef: auditPayload.reportRef,
+      batch: auditPayload.batch,
+      branch: auditPayload.branch,
+      metrics: auditPayload,
+      checksumSha256: sealedCryptAudit.checksumSha256,
+      hmacSignature: sealedCryptAudit.hmacSignature,
+      algorithm: sealedCryptAudit.algorithm,
+      canonicalTimestamp: sealedCryptAudit.canonicalTimestamp,
+    });
+    const cryptAuditCheck = verifyAuditSnapshot(auditPayload, savedCryptAudit.checksumSha256, savedCryptAudit.hmacSignature);
+    const auditTamperedCheck = verifyAuditSnapshot({ ...auditPayload, medianPackage: 25.0 }, savedCryptAudit.checksumSha256, savedCryptAudit.hmacSignature);
+    if (!cryptAuditCheck.valid || auditTamperedCheck.valid) {
+      throw new Error('AuditSnapshot cryptographic verification or tamper detection failed');
+    }
+    pass('NAAC/NIRF Statutory Metrics & Checksum Verified', `Even Median: ₹${evenMed.medianPackage} LPA | Rate: ${naacRatio}% | SHA-256: ${savedCryptAudit.checksumSha256.slice(0, 12)}...`);
+
     console.log(`\n${colors.bright}${colors.green}══════════════════════════════════════════════════════════════════════════════════════${colors.reset}`);
-    console.log(`${colors.bright}${colors.green}  ✔ ALL 10 ENTERPRISE INTEGRATION TEST SUITES PASSED FLAWLESSLY!${colors.reset}`);
-    console.log(`${colors.dim}  Verified: Auth, Roles, Drives, 1-Click Apply, Prep, NAAC, Security, RAG, Crypto, WebSockets${colors.reset}`);
+    console.log(`${colors.bright}${colors.green}  ✔ ALL 11 ENTERPRISE INTEGRATION TEST SUITES PASSED FLAWLESSLY!${colors.reset}`);
+    console.log(`${colors.dim}  Verified: Auth, Roles, Drives, 1-Click Apply, Prep, NAAC, Security, RAG, Crypto, WebSockets, Checksums${colors.reset}`);
     console.log(`${colors.bright}${colors.green}══════════════════════════════════════════════════════════════════════════════════════${colors.reset}\n`);
 
   } catch (error) {

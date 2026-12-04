@@ -17,6 +17,8 @@ export default function NAACReportModal({ show, onClose }) {
   const [branchData, setBranchData] = useState([]);
   const [packageDist, setPackageDist] = useState([]);
   const [placements, setPlacements] = useState([]);
+  const [auditSeal, setAuditSeal] = useState(null);
+  const [sealingAudit, setSealingAudit] = useState(false);
 
   // Fetch audit data based on selected batch
   const fetchAuditData = useCallback(async () => {
@@ -67,19 +69,61 @@ export default function NAACReportModal({ show, onClose }) {
   if (!show) return null;
 
   // Handle PDF Generation
-  const handleDownloadPDF = () => {
+  useEffect(() => {
+    if (!show) return;
+    setAuditSeal(null);
+  }, [selectedBatch, selectedBranch, show]);
+
+  const ensureAuditSeal = useCallback(async (forceNew = false) => {
+    if (auditSeal && !forceNew) return auditSeal;
+    setSealingAudit(true);
+    try {
+      const res = await axios.post('/api/stats/naac-audit', {
+        batch: selectedBatch || 'All',
+        branch: selectedBranch || 'All',
+        reportRef,
+      });
+      if (res.data?.success) {
+        setAuditSeal(res.data.data);
+        return res.data.data;
+      }
+    } catch (err) {
+      toast.warning('Cryptographic audit seal unavailable offline; using local metrics snapshot.');
+    } finally {
+      setSealingAudit(false);
+    }
+    return null;
+  }, [auditSeal, selectedBatch, selectedBranch, reportRef]);
+
+  const handleDownloadPDF = async () => {
     setGenerating(true);
     try {
-      toast.info('Rendering Official NAAC Criterion 5.2.1 PDF Report...');
+      toast.info('Sealing & rendering Official NAAC Criterion 5.2.1 PDF Report...');
+      const sealData = await ensureAuditSeal();
+      const enrichedOverview = {
+        ...overview,
+        ...(sealData?.metrics || {}),
+        auditId: sealData?.auditId,
+        checksumSha256: sealData?.cryptography?.checksumSha256,
+        auditMeta: sealData
+          ? {
+              auditId: sealData.auditId,
+              checksumSha256: sealData.cryptography?.checksumSha256,
+              hmacSignature: sealData.cryptography?.hmacSignature,
+              algorithm: sealData.cryptography?.algorithm,
+              canonicalTimestamp: sealData.cryptography?.canonicalTimestamp,
+            }
+          : undefined,
+      };
       generateNAACReportPDF({
         batch: selectedBatch ? `Batch ${selectedBatch}` : 'All Batches (Aggregate)',
-        overview,
+        overview: enrichedOverview,
         branchData: selectedBranch === 'All' ? branchData : branchData.filter(b => b._id === selectedBranch),
         packageDist,
         placements,
         reportRef,
       });
-      toast.success('Official NAAC PDF downloaded successfully!');
+      toast.success('Official NAAC PDF with SHA-256 checksum downloaded!');
     } catch (err) {
       console.error(err);
       toast.error('Failed to generate NAAC PDF report');
@@ -89,19 +133,36 @@ export default function NAACReportModal({ show, onClose }) {
   };
 
   // Handle Excel Export
-  const handleDownloadExcel = () => {
+  const handleDownloadExcel = async () => {
+    setGenerating(true);
     try {
-      toast.info('Generating NAAC-compliant Excel spreadsheet...');
+      toast.info('Sealing & generating NAAC/NIRF compliant Excel workbook...');
+      const sealData = await ensureAuditSeal();
+      const enrichedOverview = {
+        ...overview,
+        ...(sealData?.metrics || {}),
+      };
       exportNAACExcel({
         batch: selectedBatch ? `Batch ${selectedBatch}` : 'All Batches',
-        overview,
+        overview: enrichedOverview,
         branchData: selectedBranch === 'All' ? branchData : branchData.filter(b => b._id === selectedBranch),
         placements,
+        auditMeta: sealData
+          ? {
+              auditId: sealData.auditId,
+              checksumSha256: sealData.cryptography?.checksumSha256,
+              hmacSignature: sealData.cryptography?.hmacSignature,
+              algorithm: sealData.cryptography?.algorithm,
+              canonicalTimestamp: sealData.cryptography?.canonicalTimestamp,
+            }
+          : {},
       });
       toast.success('NAAC Excel spreadsheet exported successfully!');
     } catch (err) {
       console.error(err);
       toast.error('Failed to export NAAC spreadsheet');
+    } finally {
+      setGenerating(false);
     }
   };
 
@@ -254,14 +315,79 @@ export default function NAACReportModal({ show, onClose }) {
                     <div className="col-6 col-md-3">
                       <div className="p-3 rounded-3 bg-light border text-center h-100">
                         <div className="text-muted" style={{ fontSize: '0.72rem', textTransform: 'uppercase', fontWeight: 600 }}>
-                          Average & Max CTC
+                          Median / Avg / Max CTC
                         </div>
-                        <div className="fw-bold text-dark mt-1" style={{ fontSize: '1.1rem' }}>
-                          ₹{overview.avgPackage || 0} / ₹{overview.maxPackage || 0} LPA
+                        <div className="fw-bold text-dark mt-1" style={{ fontSize: '1.05rem' }}>
+                          ₹{(auditSeal?.metrics?.medianPackage ?? overview.medianPackage) || 0} / ₹{overview.avgPackage || 0} / ₹{overview.maxPackage || 0} LPA
                         </div>
-                        <div className="text-muted" style={{ fontSize: '0.72rem' }}>Compensation Metric</div>
+                        <div className="text-muted" style={{ fontSize: '0.7rem' }}>
+                          NIRF Median ({(auditSeal?.metrics?.medianMethod || overview.medianMethod) === 'even_average'
+                            ? 'Even Avg'
+                            : (auditSeal?.metrics?.medianMethod || overview.medianMethod) === 'odd_middle'
+                              ? 'Odd Mid'
+                              : 'Confirmed'})
+                        </div>
                       </div>
                     </div>
+                  </div>
+
+                  {/* Statutory NIRF Median & Cryptographic SHA-256 Checksum Strip */}
+                  <div className="p-3 rounded-3 border mb-4" style={{ background: '#f4f8f5', borderColor: '#cfe2d4' }}>
+                    <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                      <div>
+                        <div className="fw-bold" style={{ fontSize: '0.84rem', color: '#1F5C3A' }}>
+                          <i className="bi bi-shield-lock-fill me-2"></i>
+                          Statutory Accreditation Integrity Seal (SHA-256 + HMAC)
+                        </div>
+                        <div className="text-muted" style={{ fontSize: '0.74rem' }}>
+                          NAAC 5.2.1 Formula: ({auditSeal?.metrics?.placedStudents ?? overview.placedStudents ?? 0} / {auditSeal?.metrics?.totalStudents ?? overview.totalStudents ?? 0}) × 100 = {auditSeal?.metrics?.placementRate ?? placementRate}
+                        </div>
+                      </div>
+                      <div className="d-flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-success"
+                          disabled={sealingAudit}
+                          onClick={() => ensureAuditSeal(true)}
+                        >
+                          <i className="bi bi-fingerprint me-1"></i>
+                          {sealingAudit ? 'Sealing...' : auditSeal ? 'Re-Seal Checksum' : 'Compute Audit Checksum'}
+                        </button>
+                        {auditSeal?.auditId && (
+                          <a
+                            href={`/verify/${auditSeal.auditId}?checksum=${auditSeal.cryptography?.checksumSha256 || ''}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="btn btn-sm btn-success"
+                            style={{ background: '#1F5C3A', borderColor: '#1F5C3A' }}
+                          >
+                            <i className="bi bi-patch-check me-1"></i>Verify Online
+                          </a>
+                        )}
+                      </div>
+                    </div>
+
+                    {auditSeal?.cryptography?.checksumSha256 ? (
+                      <div className="p-2 rounded bg-white border d-flex flex-wrap align-items-center justify-content-between gap-2" style={{ fontSize: '0.74rem' }}>
+                        <div style={{ fontFamily: 'monospace', wordBreak: 'break-all', color: '#1e293b' }}>
+                          <strong>{auditSeal.auditId}</strong> · SHA-256: {auditSeal.cryptography.checksumSha256}
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-xs btn-outline-secondary py-0 px-2"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(auditSeal.cryptography.checksumSha256);
+                            toast.info('SHA-256 audit checksum copied!');
+                          }}
+                        >
+                          <i className="bi bi-clipboard me-1"></i>Copy
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="text-muted" style={{ fontSize: '0.73rem' }}>
+                        A verifiable SHA-256 + HMAC checksum is automatically minted and embedded when you click Excel or PDF Export.
+                      </div>
+                    )}
                   </div>
 
                   {/* Department-wise Table Preview */}

@@ -8,25 +8,32 @@ export default function VerifyOffer() {
   const navigate = useNavigate();
 
   const sigParam = searchParams.get('sig') || '';
+  const checksumParam = searchParams.get('checksum') || '';
   const [lookupInput, setLookupInput] = useState(paramId || '');
   const [loading, setLoading] = useState(Boolean(paramId));
   const [result, setResult] = useState(null);
   const [errorMsg, setErrorMsg] = useState('');
 
-  const verifyCertificate = useCallback(async (id, sig = '') => {
+  const verifyCertificate = useCallback(async (id, sig = '', checksum = '') => {
     const cleanId = String(id || '').trim().toUpperCase();
     if (!cleanId) return;
     setLoading(true);
     setErrorMsg('');
     setResult(null);
     try {
-      const res = await axios.get(`/api/verify/${encodeURIComponent(cleanId)}`, {
-        params: sig ? { sig } : {},
-      });
-      setResult(res.data);
+      const isAudit = cleanId.startsWith('NAAC-');
+      const endpoint = isAudit
+        ? `/api/stats/verify-audit/${encodeURIComponent(cleanId)}`
+        : `/api/verify/${encodeURIComponent(cleanId)}`;
+      const params = isAudit
+        ? (checksum ? { checksum } : {})
+        : (sig ? { sig } : {});
+      const res = await axios.get(endpoint, { params });
+      setResult({ ...res.data, kind: isAudit ? 'audit' : 'offer' });
     } catch (err) {
       if (err.response?.data) {
-        setResult(err.response.data);
+        const isAudit = cleanId.startsWith('NAAC-');
+        setResult({ ...err.response.data, kind: isAudit ? 'audit' : 'offer' });
         setErrorMsg(err.response.data.message || 'Verification failed');
       } else {
         setErrorMsg('Unable to reach verification server');
@@ -39,9 +46,9 @@ export default function VerifyOffer() {
   useEffect(() => {
     if (paramId) {
       setLookupInput(paramId);
-      verifyCertificate(paramId, sigParam);
+      verifyCertificate(paramId, sigParam, checksumParam);
     }
-  }, [paramId, sigParam, verifyCertificate]);
+  }, [paramId, sigParam, checksumParam, verifyCertificate]);
 
   const handleLookupSubmit = (e) => {
     e.preventDefault();
@@ -83,7 +90,7 @@ export default function VerifyOffer() {
         {/* Verification ID Lookup Form */}
         <form onSubmit={handleLookupSubmit} className="form-card mb-4">
           <label className="form-label fw-bold" style={{ fontSize: '0.82rem' }}>
-            Verify Certificate by Verification ID
+            Verify Offer Certificate or NAAC/NIRF Audit ID
           </label>
           <div className="input-group">
             <span className="input-group-text bg-white">
@@ -92,7 +99,7 @@ export default function VerifyOffer() {
             <input
               type="text"
               className="form-control"
-              placeholder="e.g. OFFER-2027-A1B2C3"
+              placeholder="e.g. OFFER-2027-A1B2C3 or NAAC-521-2027-A1B2C3"
               value={lookupInput}
               onChange={e => setLookupInput(e.target.value.toUpperCase())}
             />
@@ -101,7 +108,7 @@ export default function VerifyOffer() {
             </button>
           </div>
           <div style={{ fontSize: '0.74rem', color: '#64748b', marginTop: 6 }}>
-            Recruiters, HR teams, and external auditors can verify authenticity without creating an account.
+            Recruiters, HR teams, and NAAC/NIRF accreditation auditors can verify authenticity without logging in.
           </div>
         </form>
 
@@ -151,7 +158,71 @@ export default function VerifyOffer() {
               </div>
             </div>
 
-            {data && (
+            {data && result?.kind === 'audit' && (
+              <>
+                <h6 style={{ fontFamily: 'Syne, sans-serif', fontWeight: 700, marginBottom: '0.85rem' }}>
+                  Verified NAAC Criterion 5.2.1 &amp; NIRF Statutory Metrics
+                </h6>
+                <div className="row g-3 mb-4">
+                  {[
+                    { label: 'Audit Scope', value: `${data.batch || 'All Batches'} · Branch: ${data.branch || 'All'}`, icon: 'bi-mortarboard-fill' },
+                    { label: 'NAAC 5.2.1 Placement Rate', value: `${data.metrics?.placementRate ?? 0}% (${data.metrics?.placedStudents ?? 0} / ${data.metrics?.totalStudents ?? 0})`, icon: 'bi-percent' },
+                    {
+                      label: 'Statutory Median CTC (NIRF)',
+                      value: `₹${data.metrics?.medianPackage ?? 0} LPA (${data.metrics?.medianMethod === 'even_average' ? 'Even-Cohort Avg' : data.metrics?.medianMethod === 'odd_middle' ? 'Odd-Cohort Mid' : 'N/A'})`,
+                      icon: 'bi-bar-chart-line-fill',
+                    },
+                    { label: 'Mean & Highest CTC', value: `Avg ₹${data.metrics?.avgPackage ?? 0} LPA · Max ₹${data.metrics?.maxPackage ?? 0} LPA`, icon: 'bi-currency-rupee' },
+                    { label: 'Report Reference', value: data.reportRef || '—', icon: 'bi-file-earmark-check-fill' },
+                    { label: 'Canonical Audit Timestamp', value: data.cryptography?.canonicalTimestamp || '—', icon: 'bi-clock-fill' },
+                  ].map((item, idx) => (
+                    <div key={idx} className="col-md-6">
+                      <div className="p-3 rounded border bg-light h-100">
+                        <div style={{ fontSize: '0.68rem', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 4 }}>
+                          <i className={`bi ${item.icon} me-1`}></i>{item.label}
+                        </div>
+                        <div style={{ fontWeight: 700, fontSize: '0.92rem', color: '#0f172a' }}>{item.value}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="p-3 rounded border mb-3" style={{ background: '#f8fafc' }}>
+                  <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                    <span style={{ fontWeight: 700, fontSize: '0.84rem', color: '#1f5c3a' }}>
+                      <i className="bi bi-lock-fill me-1"></i>Cryptographic Audit Proof ({data.cryptography?.algorithm})
+                    </span>
+                    <span className="badge bg-white text-dark border">Audit ID: {data.auditId}</span>
+                  </div>
+                  <div className="row g-2 mb-2" style={{ fontSize: '0.78rem' }}>
+                    <div className="col-sm-6">
+                      <span className={`badge ${data.cryptography?.digestMatch ? 'bg-success' : 'bg-danger'} me-2`}>
+                        {data.cryptography?.digestMatch ? 'PASS' : 'FAIL'}
+                      </span>
+                      SHA-256 Digest Integrity
+                    </div>
+                    <div className="col-sm-6">
+                      <span className={`badge ${data.cryptography?.signatureMatch ? 'bg-success' : 'bg-danger'} me-2`}>
+                        {data.cryptography?.signatureMatch ? 'PASS' : 'FAIL'}
+                      </span>
+                      Institutional HMAC Seal
+                    </div>
+                  </div>
+                  <div style={{ fontFamily: 'monospace', fontSize: '0.72rem', color: '#475569', wordBreak: 'break-all' }}>
+                    SHA-256 Checksum: {data.cryptography?.checksumSha256}
+                  </div>
+                </div>
+
+                <div className="p-2 px-3 rounded d-flex flex-wrap align-items-center gap-2" style={{ background: '#eff6ff', border: '1px solid #bfdbfe', fontSize: '0.76rem', color: '#1e3a8a' }}>
+                  <i className="bi bi-shield-check"></i>
+                  <span>
+                    <strong>Accreditation Standard:</strong> Aggregate statutory NAAC/NIRF metrics verified cleanly with zero individual student PII exposed.
+                  </span>
+                </div>
+              </>
+            )}
+
+            {data && result?.kind !== 'audit' && (
               <>
                 {/* Verified Offer Details */}
                 <h6 style={{ fontFamily: 'Syne, sans-serif', fontWeight: 700, marginBottom: '0.85rem' }}>

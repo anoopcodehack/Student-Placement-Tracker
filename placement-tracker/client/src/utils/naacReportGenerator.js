@@ -107,7 +107,41 @@ export const generateNAACReportPDF = ({
 
   const placementRate = overview.placementRate != null
     ? `${overview.placementRate}%`
-    : (overview.totalStudents ? `${((overview.placedStudents / overview.totalStudents) * 100).toFixed(1)}%` : '0%');
+    : (overview.totalStudents ? `${((overview.placedStudents / overview.totalStudents) * 100).toFixed(2)}%` : '0%');
+
+  // Compute exact NIRF Median CTC with even/odd cohort handling if not supplied by backend audit
+  const confirmedPkgs = (placements || [])
+    .filter(p => !p.status || p.status === 'Confirmed')
+    .map(p => Number(p.package))
+    .filter(v => Number.isFinite(v) && v > 0)
+    .sort((a, b) => a - b);
+
+  let derivedMedian = 0;
+  let derivedMethod = 'empty';
+  if (confirmedPkgs.length > 0) {
+    const mid = Math.floor(confirmedPkgs.length / 2);
+    if (confirmedPkgs.length % 2 === 1) {
+      derivedMedian = parseFloat(confirmedPkgs[mid].toFixed(2));
+      derivedMethod = 'odd_middle';
+    } else {
+      derivedMedian = parseFloat(((confirmedPkgs[mid - 1] + confirmedPkgs[mid]) / 2).toFixed(2));
+      derivedMethod = 'even_average';
+    }
+  }
+
+  const medianPackage = overview.medianPackage != null ? overview.medianPackage : derivedMedian;
+  const medianMethod = overview.medianMethod || derivedMethod;
+  const medianLabel = medianMethod === 'even_average'
+    ? `Even Cohort Avg (n=${confirmedPkgs.length || overview.cohortSize || 0})`
+    : medianMethod === 'odd_middle'
+      ? `Odd Cohort Mid (n=${confirmedPkgs.length || overview.cohortSize || 0})`
+      : 'No Confirmed Offers';
+  const auditMeta = overview.auditMeta || {};
+  const auditId = auditMeta.auditId || overview.auditId || '';
+  const checksumSha256 = auditMeta.checksumSha256 || overview.checksumSha256 || '';
+  const checksumDisplay = checksumSha256
+    ? `${checksumSha256.slice(0, 24)}...${checksumSha256.slice(-12)}`
+    : 'Client Preview (Generate Audit for SHA-256)';
 
   const summaryMetrics = [
     [
@@ -117,8 +151,8 @@ export const generateNAACReportPDF = ({
       `${overview.placedStudents || 0} Students`
     ],
     [
-      { content: 'Overall Placement Ratio (Criterion 5.2.1):', styles: { fontStyle: 'bold' } },
-      placementRate,
+      { content: 'NAAC 5.2.1 Placement Rate Formula:', styles: { fontStyle: 'bold' } },
+      `${placementRate} (${overview.placedStudents || 0} / ${overview.totalStudents || 0} x 100)`,
       { content: 'Total Employment Offers Extended:', styles: { fontStyle: 'bold' } },
       `${overview.totalOffers || placements.length || 0} Offers`
     ],
@@ -129,10 +163,16 @@ export const generateNAACReportPDF = ({
       `Rs. ${overview.avgPackage || 0} LPA`
     ],
     [
+      { content: 'Statutory Median CTC (NIRF Metric):', styles: { fontStyle: 'bold' } },
+      `Rs. ${medianPackage} LPA (${medianLabel})`,
       { content: 'Participating Recruitment Partners:', styles: { fontStyle: 'bold' } },
-      `${overview.totalCompanies || '—'} Organizations`,
-      { content: 'Institutional NAAC Audit Status:', styles: { fontStyle: 'bold' } },
-      'Verified & Certified Valid'
+      `${overview.totalCompanies || '—'} Organizations`
+    ],
+    [
+      { content: 'Cryptographic Audit ID:', styles: { fontStyle: 'bold' } },
+      auditId ? `${auditId} (/verify/${auditId})` : 'Preview Mode',
+      { content: 'SHA-256 Integrity Checksum:', styles: { fontStyle: 'bold' } },
+      checksumDisplay
     ]
   ];
 
@@ -465,7 +505,37 @@ export const exportNAACExcel = ({
   overview = {},
   branchData = [],
   placements = [],
+  auditMeta = {},
 }) => {
+  const confirmedPkgs = (placements || [])
+    .filter(p => !p.status || p.status === 'Confirmed')
+    .map(p => Number(p.package))
+    .filter(v => Number.isFinite(v) && v > 0)
+    .sort((a, b) => a - b);
+
+  let derivedMedian = 0;
+  let derivedMethod = 'empty';
+  let derivedMiddle = [];
+  if (confirmedPkgs.length > 0) {
+    const mid = Math.floor(confirmedPkgs.length / 2);
+    if (confirmedPkgs.length % 2 === 1) {
+      derivedMedian = parseFloat(confirmedPkgs[mid].toFixed(2));
+      derivedMethod = 'odd_middle';
+      derivedMiddle = [derivedMedian];
+    } else {
+      derivedMedian = parseFloat(((confirmedPkgs[mid - 1] + confirmedPkgs[mid]) / 2).toFixed(2));
+      derivedMethod = 'even_average';
+      derivedMiddle = [confirmedPkgs[mid - 1], confirmedPkgs[mid]];
+    }
+  }
+
+  const effectiveMedian = overview.medianPackage != null ? overview.medianPackage : derivedMedian;
+  const effectiveMethod = overview.medianMethod || derivedMethod;
+  const effectiveAuditId = auditMeta.auditId || overview.auditMeta?.auditId || overview.auditId || 'LOCAL-SNAPSHOT';
+  const effectiveChecksum = auditMeta.checksumSha256 || overview.auditMeta?.checksumSha256 || overview.checksumSha256 || 'N/A';
+  const effectiveSignature = auditMeta.hmacSignature || overview.auditMeta?.hmacSignature || 'N/A';
+  const effectiveAlgorithm = auditMeta.algorithm || 'SHA-256 + HMAC-SHA256';
+  const effectiveTimestamp = auditMeta.canonicalTimestamp || new Date().toISOString();
   const workbook = XLSX.utils.book_new();
 
   // ── Sheet 1: NAAC Summary Metrics ──
@@ -481,6 +551,11 @@ export const exportNAACExcel = ({
     { 'NAAC Indicator / Metric': 'Average Pay Package (CTC)', 'Value': `Rs. ${overview.avgPackage || 0} LPA` },
     { 'NAAC Indicator / Metric': 'Total Recruiting Organizations', 'Value': overview.totalCompanies || 0 },
     { 'NAAC Indicator / Metric': 'Date of Audit Certification', 'Value': new Date().toLocaleDateString('en-IN') },
+    { 'NAAC Indicator / Metric': 'NAAC Criterion 5.2.1 Formula', 'Value': `(${overview.placedStudents || 0} / ${overview.totalStudents || 0}) x 100 = ${overview.placementRate || 0}%` },
+    { 'NAAC Indicator / Metric': 'NIRF Statutory Median Package (CTC)', 'Value': `Rs. ${effectiveMedian} LPA` },
+    { 'NAAC Indicator / Metric': 'Median Cohort Computation Method', 'Value': effectiveMethod === 'even_average' ? `Even Cohort Midpoint Average (${derivedMiddle.join(' & ')})` : effectiveMethod === 'odd_middle' ? 'Odd Cohort Exact Middle' : 'N/A' },
+    { 'NAAC Indicator / Metric': 'Cryptographic Audit ID', 'Value': effectiveAuditId },
+    { 'NAAC Indicator / Metric': 'SHA-256 Payload Checksum', 'Value': effectiveChecksum },
   ];
 
   const wsSummary = XLSX.utils.json_to_sheet(summaryData);
@@ -523,6 +598,35 @@ export const exportNAACExcel = ({
   XLSX.utils.book_append_sheet(workbook, wsRoster, 'Placed_Students_NAAC_Format');
 
   // Write Excel file
+  const nirfRows = [
+    { 'NIRF Parameter': 'Graduating Cohort Strength', 'Metric Value': overview.totalStudents || 0, 'Notes': 'Total outgoing eligible cohort' },
+    { 'NIRF Parameter': 'Placed Outgoing Students', 'Metric Value': overview.placedStudents || 0, 'Notes': 'Unique placed students' },
+    { 'NIRF Parameter': 'NAAC 5.2.1 Placement Percentage', 'Metric Value': `${overview.placementRate || 0}%`, 'Notes': '(Placed / Total Outgoing) x 100' },
+    { 'NIRF Parameter': 'Median Annual Salary (LPA)', 'Metric Value': effectiveMedian, 'Notes': effectiveMethod === 'even_average' ? 'Even-count cohort midpoint average' : effectiveMethod === 'odd_middle' ? 'Odd-count cohort exact middle' : 'No confirmed offers' },
+    { 'NIRF Parameter': 'Mean Annual Salary (LPA)', 'Metric Value': overview.avgPackage || 0, 'Notes': 'Arithmetic mean of confirmed offers' },
+    { 'NIRF Parameter': 'Maximum Annual Salary (LPA)', 'Metric Value': overview.maxPackage || 0, 'Notes': 'Highest verified CTC' },
+    { 'NIRF Parameter': 'Offers < 5 LPA', 'Metric Value': confirmedPkgs.filter(v => v < 5).length, 'Notes': 'NIRF Salary Bracket 1' },
+    { 'NIRF Parameter': 'Offers 5 - 10 LPA', 'Metric Value': confirmedPkgs.filter(v => v >= 5 && v < 10).length, 'Notes': 'NIRF Salary Bracket 2' },
+    { 'NIRF Parameter': 'Offers 10 - 20 LPA', 'Metric Value': confirmedPkgs.filter(v => v >= 10 && v < 20).length, 'Notes': 'NIRF Salary Bracket 3' },
+    { 'NIRF Parameter': 'Offers >= 20 LPA', 'Metric Value': confirmedPkgs.filter(v => v >= 20).length, 'Notes': 'NIRF Salary Bracket 4' },
+  ];
+  const wsNIRF = XLSX.utils.json_to_sheet(nirfRows);
+  wsNIRF['!cols'] = [{ wch: 36 }, { wch: 18 }, { wch: 44 }];
+  XLSX.utils.book_append_sheet(workbook, wsNIRF, 'NIRF_Salary_Compliance');
+
+  const sealRows = [
+    { 'Cryptographic Audit Field': 'Audit Identifier', 'Value': effectiveAuditId },
+    { 'Cryptographic Audit Field': 'Batch Scope', 'Value': String(batch) },
+    { 'Cryptographic Audit Field': 'Signing Algorithm', 'Value': effectiveAlgorithm },
+    { 'Cryptographic Audit Field': 'SHA-256 Payload Checksum', 'Value': effectiveChecksum },
+    { 'Cryptographic Audit Field': 'Institutional HMAC-SHA256 Seal', 'Value': effectiveSignature },
+    { 'Cryptographic Audit Field': 'Canonical UTC Timestamp', 'Value': effectiveTimestamp },
+    { 'Cryptographic Audit Field': 'Public Verification Endpoint', 'Value': effectiveAuditId !== 'LOCAL-SNAPSHOT' ? `/api/stats/verify-audit/${effectiveAuditId}` : 'Generate signed snapshot via UI to verify' },
+  ];
+  const wsSeal = XLSX.utils.json_to_sheet(sealRows);
+  wsSeal['!cols'] = [{ wch: 32 }, { wch: 76 }];
+  XLSX.utils.book_append_sheet(workbook, wsSeal, 'Cryptographic_Checksum_Seal');
+
   const fileName = `NAAC_Criterion_5.2.1_Spreadsheet_${String(batch).replace(/[^a-zA-Z0-9]/g, '_')}_${Date.now()}.xlsx`;
   XLSX.writeFile(workbook, fileName);
 };
