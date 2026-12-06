@@ -86,7 +86,7 @@ router.post('/naac-audit', protect, async (req, res) => {
     const placementRate = computeNAACPlacementRate(placedStudents, totalStudents);
 
     const filteredPlacements = placements.filter(p => {
-      if (!p.student) return false;
+      if (!p.student || p.isRevoked) return false;
       if (parsedBatch && p.student.batch !== parsedBatch) return false;
       if (branchFilter && p.student.branch !== branchFilter) return false;
       return !p.status || p.status === 'Confirmed';

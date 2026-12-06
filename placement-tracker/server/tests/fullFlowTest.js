@@ -73,7 +73,9 @@ async function runEnterpriseTestSuite() {
   try {
     // ── STEP 1: Boot In-Memory Database ──
     console.log(`${colors.bright}[1/7] Initializing In-Memory MongoDB Engine...${colors.reset}`);
-    mongod = await MongoMemoryServer.create();
+    mongod = await MongoMemoryServer.create({
+      instance: { launchTimeout: 30000 },
+    });
     const uri = mongod.getUri();
     await mongoose.connect(uri, { useNewUrlParser: true, useUnifiedTopology: true });
     pass('In-Memory Database Connected', uri);

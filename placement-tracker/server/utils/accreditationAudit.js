@@ -85,7 +85,7 @@ function computeNAACPlacementRate(placedStudents = 0, totalOutgoingStudents = 0)
  */
 function computeNIRFSalaryStats(placements = []) {
   const confirmed = (Array.isArray(placements) ? placements : []).filter(p => {
-    if (!p) return false;
+    if (!p || p.isRevoked) return false;
     if (!p.status) return true;
     return p.status === 'Confirmed';
   });
