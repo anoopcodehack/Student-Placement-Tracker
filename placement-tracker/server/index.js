@@ -1,10 +1,18 @@
 
 const express = require('express');
+const crypto = require('crypto');
+const fs = require('fs');
 const cors = require('cors');
 const path = require('path');
 const http = require('http');                          // ← ADD
 const { Server } = require('socket.io');              // ← ADD
 const { emitNotification } = require('./socket/socketHandler'); // ← ADD
+const { protect, adminOnly } = require('./middleware/auth');
+const {
+  recordRequest,
+  getTelemetrySummary,
+  renderPrometheusMetrics,
+} = require('./utils/telemetry');
 const { connectDB } = require('./database');
 const { seedDatabase } = require('./seed/seed');
 require('dotenv').config();
@@ -81,8 +89,27 @@ app.use(cors({
   },
   credentials: true
 }));
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+
+// Security hardening headers + request correlation & telemetry
+app.use((req, res, next) => {
+  const startNs = process.hrtime.bigint();
+  const reqId = req.headers['x-request-id'] || crypto.randomUUID();
+  req.requestId = reqId;
+  res.setHeader('X-Request-Id', reqId);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+
+  res.on('finish', () => {
+    const durationMs = Number(process.hrtime.bigint() - startNs) / 1e6;
+    recordRequest(durationMs, res.statusCode);
+  });
+  next();
+});
+
+app.use(express.json({ limit: '5mb' }));
+app.use(express.urlencoded({ extended: true, limit: '5mb' }));
 app.use('/api/profile', require('./routes/profile'));
 app.use('/api/notifications', require('./routes/notifications'));
 
@@ -102,9 +129,33 @@ app.use('/api/eligibility', require('./routes/eligibility'));
 app.use('/api/applications', require('./routes/applications'));
 app.use('/api/prep', require('./routes/prep'));
 app.use('/api/verify', require('./routes/verify'));
+app.use('/api/hr-portal', require('./routes/hrPortal'));
+
+// Observability endpoints (Prometheus + Admin telemetry)
+app.get('/api/metrics', (req, res) => {
+  if (req.query.format === 'json') {
+    return res.json({ success: true, data: getTelemetrySummary(req.app.get('io')) });
+  }
+  res.setHeader('Content-Type', 'text/plain; version=0.0.4; charset=utf-8');
+  res.send(renderPrometheusMetrics(req.app.get('io')));
+});
+
+app.get('/api/telemetry/summary', protect, adminOnly, (req, res) => {
+  res.json({ success: true, data: getTelemetrySummary(req.app.get('io')) });
+});
 
 // Health check
 app.get('/api/health', (req, res) => res.json({ status: 'OK', message: 'Placement Tracker API running' }));
+
+// Serve built React frontend in single-container Docker production builds
+const publicDir = path.join(__dirname, 'public');
+if (fs.existsSync(path.join(publicDir, 'index.html'))) {
+  app.use(express.static(publicDir));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api/')) return next();
+    res.sendFile(path.join(publicDir, 'index.html'));
+  });
+}
 
 // Error handling middleware
 app.use((err, req, res, next) => {

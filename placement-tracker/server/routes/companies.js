@@ -12,7 +12,7 @@
 //     const query = {};
 //     if (industry) query.industry = industry;
 //     if (type) query.type = type;
-//     if (search) query.name = { $regex: search, $options: 'i' };
+//     if (search && String(search).trim()) query.name = { $regex: String(search).trim(), $options: 'i' };
 //     const companies = await Company.find(query).sort({ studentsHired: -1, name: 1 });
 //     res.json({ success: true, data: companies });
 //   } catch (err) {
@@ -159,7 +159,7 @@
 //     const query = {};
 //     if (industry) query.industry = industry;
 //     if (type) query.type = type;
-//     if (search) query.name = { $regex: search, $options: 'i' };
+//     if (search && String(search).trim()) query.name = { $regex: String(search).trim(), $options: 'i' };
 //     const companies = await Company.find(query).sort({ studentsHired: -1, name: 1 });
 //     res.json({ success: true, data: companies });
 //   } catch (err) {
@@ -315,7 +315,10 @@ router.get('/', protect, async (req, res) => {
     const query = {};
     if (industry) query.industry = industry;
     if (type) query.type = type;
-    if (search) query.name = { $regex: search, $options: 'i' };
+    if (search && String(search).trim()) {
+      const { escapeRegex } = require('../utils/telemetry');
+      query.name = { $regex: escapeRegex(String(search).trim()), $options: 'i' };
+    }
     const companies = await Company.find(query).sort({ studentsHired: -1, name: 1 });
     res.json({ success: true, data: companies });
   } catch (err) {

@@ -18,6 +18,7 @@ const {
   reserveDriveSlot,
   releaseDriveSlot,
 } = require('../utils/flashDriveEngine');
+const { recordFlashConflict } = require('../utils/telemetry');
 
 // ── GET /api/applications/drives — list all company drives with eligibility & application state
 router.get('/drives', protect, async (req, res) => {
@@ -183,6 +184,9 @@ router.post('/apply/:companyId', protect, async (req, res) => {
     // 3. Atomic Conditional Slot Reservation (guarantees zero race conditions)
     const slotReservation = await reserveDriveSlot(company._id);
     if (!slotReservation.success) {
+      if ((slotReservation.status || 409) === 409) {
+        recordFlashConflict();
+      }
       return res.status(slotReservation.status || 409).json({
         success: false,
         message: slotReservation.message,

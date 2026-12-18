@@ -24,6 +24,8 @@ export default function DriveApplicantsModal({ companyId, companyName, onClose }
   const [roundDetails, setRoundDetails] = useState('');
   const [pushingShortlist, setPushingShortlist] = useState(false);
   const [updatingAppId, setUpdatingAppId] = useState(null);
+  const [hrMagicLink, setHrMagicLink] = useState(null);
+  const [mintingHrLink, setMintingHrLink] = useState(false);
 
   const fetchApplicants = useCallback(async () => {
     if (!companyId) return;
@@ -112,6 +114,27 @@ export default function DriveApplicantsModal({ companyId, companyName, onClose }
       toast.error(err.response?.data?.message || 'Status update failed');
     } finally {
       setUpdatingAppId(null);
+    }
+  };
+
+  const handleGenerateHrLink = async () => {
+    setMintingHrLink(true);
+    try {
+      const res = await axios.post('/api/hr-portal/generate-link', {
+        companyId,
+        roundLabel: roundLabel.trim() || 'Round 2 — Technical Interview',
+        defaultDetails: roundDetails.trim(),
+        expiresInHours: 24,
+      });
+      const sharePath = res.data?.data?.sharePath;
+      const fullUrl = `${window.location.origin}${sharePath}`;
+      setHrMagicLink({ url: fullUrl, expiresAt: res.data?.data?.expiresAt });
+      navigator.clipboard?.writeText(fullUrl);
+      toast.success('24h Scoped HR Magic Link minted & copied!');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to generate HR magic link');
+    } finally {
+      setMintingHrLink(false);
     }
   };
 
@@ -220,6 +243,16 @@ export default function DriveApplicantsModal({ companyId, companyName, onClose }
                   </button>
                   <button
                     type="button"
+                    className="btn btn-sm btn-outline-dark d-inline-flex align-items-center gap-1"
+                    onClick={handleGenerateHrLink}
+                    disabled={mintingHrLink}
+                    title="Generate a 24-hour expiring shortlist portal link for Company HR"
+                  >
+                    <i className="bi bi-link-45deg"></i>
+                    {mintingHrLink ? 'Minting...' : 'HR Magic Link'}
+                  </button>
+                  <button
+                    type="button"
                     className="btn btn-sm btn-warning fw-bold d-inline-flex align-items-center gap-1"
                     onClick={handlePushShortlist}
                     disabled={pushingShortlist || selectedIds.length === 0}
@@ -229,6 +262,34 @@ export default function DriveApplicantsModal({ companyId, companyName, onClose }
                   </button>
                 </div>
               </div>
+              {hrMagicLink && (
+                <div className="mt-2 p-2 rounded bg-white border d-flex flex-wrap align-items-center justify-content-between gap-2" style={{ fontSize: '0.75rem' }}>
+                  <div className="text-truncate" style={{ maxWidth: '72%' }}>
+                    <strong className="text-success me-1">External HR Link (24h):</strong>
+                    <code>{hrMagicLink.url}</code>
+                  </div>
+                  <div className="d-flex gap-2">
+                    <button
+                      type="button"
+                      className="btn btn-xs btn-outline-secondary py-0 px-2"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(hrMagicLink.url);
+                        toast.info('Copied HR Portal link');
+                      }}
+                    >
+                      Copy
+                    </button>
+                    <a
+                      href={hrMagicLink.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn btn-xs btn-success py-0 px-2"
+                    >
+                      Open Portal
+                    </a>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Sub-bar: Search & Actions */}

@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const PrepQuestion = require('../models/PrepQuestion');
 const { protect } = require('../middleware/auth');
+const { escapeRegex } = require('../utils/telemetry');
 
 // Curated seed questions for campus placement preparation
 const SEED_QUESTIONS = [
@@ -575,10 +576,10 @@ router.get('/questions', protect, async (req, res) => {
       query.difficulty = difficulty;
     }
     if (company && company !== 'All') {
-      query.companies = { $in: [new RegExp(company, 'i')] };
+      query.companies = { $in: [new RegExp(escapeRegex(company), 'i')] };
     }
     if (search && search.trim()) {
-      const q = search.trim();
+      const q = escapeRegex(search.trim());
       query.$or = [
         { title: { $regex: q, $options: 'i' } },
         { question: { $regex: q, $options: 'i' } },

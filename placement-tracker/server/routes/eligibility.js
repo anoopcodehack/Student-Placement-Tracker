@@ -5,6 +5,108 @@ const Student = require('../models/Student');
 const User = require('../models/User');
 const { protect, adminOnly } = require('../middleware/auth');
 const { emitNotification } = require('../socket/socketHandler');
+const { ensureStudentForUser } = require('../utils/studentHelper');
+const { evaluateEligibility } = require('../utils/eligibilityHelper');
+
+/**
+ * Pure What-If counterfactual eligibility engine:
+ * Compares currently eligible drives vs simulated (higher CGPA / fewer backlogs / branch) scenario.
+ */
+function simulateEligibilityImpact(baseStudent = {}, overrides = {}, companies = []) {
+  const baselineStudent = {
+    cgpa: Number(baseStudent.cgpa || 0),
+    backlogs: Number(baseStudent.backlogs || 0),
+    branch: baseStudent.branch || 'CSE',
+    isPlaced: Boolean(baseStudent.isPlaced),
+  };
+
+  const simulatedStudent = {
+    cgpa: overrides.cgpa !== undefined ? Math.min(10, Math.max(0, Number(overrides.cgpa))) : baselineStudent.cgpa,
+    backlogs: overrides.backlogs !== undefined ? Math.max(0, parseInt(overrides.backlogs, 10) || 0) : baselineStudent.backlogs,
+    branch: overrides.branch ? String(overrides.branch).trim().toUpperCase() : baselineStudent.branch,
+    isPlaced: overrides.ignorePlaced ? false : baselineStudent.isPlaced,
+  };
+
+  let currentEligibleCount = 0;
+  let simulatedEligibleCount = 0;
+  const newlyUnlockedDrives = [];
+
+  for (const company of companies || []) {
+    const baseEval = evaluateEligibility(baselineStudent, company);
+    const simEval = evaluateEligibility(simulatedStudent, company);
+    if (baseEval.isEligible) currentEligibleCount += 1;
+    if (simEval.isEligible) simulatedEligibleCount += 1;
+
+    if (!baseEval.isEligible && simEval.isEligible) {
+      newlyUnlockedDrives.push({
+        _id: company._id,
+        name: company.name,
+        roles: company.roles || [],
+        packageRange: company.packageRange || {},
+        eligibilityCriteria: company.eligibilityCriteria || {},
+      });
+    }
+  }
+
+  const maxPackageUnlocked = newlyUnlockedDrives.reduce((maxVal, d) => {
+    const pkg = Number(d.packageRange?.max || d.packageRange?.min || 0);
+    return pkg > maxVal ? pkg : maxVal;
+  }, 0);
+
+  return {
+    baseline: baselineStudent,
+    simulated: simulatedStudent,
+    totalDrives: (companies || []).length,
+    currentEligibleCount,
+    simulatedEligibleCount,
+    newlyUnlockedCount: newlyUnlockedDrives.length,
+    maxPackageUnlocked,
+    newlyUnlockedDrives,
+  };
+}
+
+// POST /api/eligibility/simulate — What-If Counterfactual Eligibility Simulator
+router.post('/simulate', protect, async (req, res) => {
+  try {
+    let baseStudent = {
+      cgpa: Number(req.body?.currentCgpa ?? 7.0),
+      backlogs: Number(req.body?.currentBacklogs ?? 0),
+      branch: req.body?.branch || 'CSE',
+      isPlaced: false,
+    };
+
+    if (req.user.isStudent || req.user.role === 'student' || req.user.rollNo) {
+      const linked = await ensureStudentForUser(req.user);
+      if (linked) {
+        baseStudent = {
+          cgpa: Number(linked.cgpa ?? 0),
+          backlogs: Number(linked.backlogs ?? 0),
+          branch: linked.branch || 'CSE',
+          isPlaced: Boolean(linked.isPlaced),
+        };
+      }
+    }
+
+    const companies = await Company.find({})
+      .select('name roles packageRange eligibilityCriteria industry type')
+      .lean();
+
+    const result = simulateEligibilityImpact(
+      baseStudent,
+      {
+        cgpa: req.body?.cgpa,
+        backlogs: req.body?.backlogs,
+        branch: req.body?.branch,
+        ignorePlaced: Boolean(req.body?.ignorePlaced),
+      },
+      companies
+    );
+
+    res.json({ success: true, data: result });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
 
 // ── GET /api/eligibility/:companyId — get eligible students for a company
 router.get('/:companyId', protect, async (req, res) => {
@@ -147,3 +249,4 @@ router.post('/check', protect, async (req, res) => {
 });
 
 module.exports = router;
+module.exports.simulateEligibilityImpact = simulateEligibilityImpact;

@@ -15,5 +15,11 @@ services:
         sync: false
       - key: JWT_SECRET
         generateValue: true
+      - key: OFFER_SIGNING_SECRET
+        generateValue: true
+      - key: AUDIT_SIGNING_SECRET
+        generateValue: true
       - key: CLIENT_URL
+        sync: false
+      - key: GEMINI_API_KEY
         sync: false

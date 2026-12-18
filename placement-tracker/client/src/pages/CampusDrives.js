@@ -55,6 +55,11 @@ export default function CampusDrives() {
   const [notifyingId, setNotifyingId] = useState(null);
   const [liveTickerFeed, setLiveTickerFeed] = useState([]);
   const [livePulseMap, setLivePulseMap] = useState({});
+  const [showSimulator, setShowSimulator] = useState(false);
+  const [simCgpa, setSimCgpa] = useState(8.0);
+  const [simBacklogs, setSimBacklogs] = useState(0);
+  const [simResult, setSimResult] = useState(null);
+  const [simulating, setSimulating] = useState(false);
 
   const fetchDrives = useCallback(async () => {
     setLoading(true);
@@ -63,6 +68,8 @@ export default function CampusDrives() {
       setDrives(res.data.data || []);
       if (res.data.student) {
         setStudentInfo(res.data.student);
+        setSimCgpa(Number(res.data.student.cgpa ?? 7.5));
+        setSimBacklogs(Number(res.data.student.backlogs ?? 0));
       }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to fetch campus drives');
@@ -247,6 +254,22 @@ export default function CampusDrives() {
     }
   };
 
+  const handleRunSimulation = async (nextCgpa = simCgpa, nextBacklogs = simBacklogs) => {
+    setSimulating(true);
+    try {
+      const res = await axios.post('/api/eligibility/simulate', {
+        cgpa: nextCgpa,
+        backlogs: nextBacklogs,
+        ignorePlaced: true,
+      });
+      if (res.data?.success) setSimResult(res.data.data);
+    } catch {
+      toast.error('Failed to simulate eligibility impact');
+    } finally {
+      setSimulating(false);
+    }
+  };
+
   // Filter drives
   const filteredDrives = drives.filter(d => {
     // Search
@@ -348,10 +371,106 @@ export default function CampusDrives() {
               </div>
             </div>
           </div>
-          <div>
+          <div className="d-flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-dark"
+              onClick={() => {
+                const nextOpen = !showSimulator;
+                setShowSimulator(nextOpen);
+                if (nextOpen && !simResult) handleRunSimulation(simCgpa, simBacklogs);
+              }}
+              style={{ fontSize: '0.8rem' }}
+            >
+              <i className="bi bi-sliders me-1"></i>
+              {showSimulator ? 'Hide Simulator' : 'What-If CGPA Simulator'}
+            </button>
             <Link to="/profile" className="btn btn-sm btn-outline-success" style={{ fontSize: '0.8rem' }}>
               <i className="bi bi-pencil-square me-1"></i> Update Profile
             </Link>
+          </div>
+        </div>
+      )}
+
+      {isStudent && studentInfo && showSimulator && (
+        <div className="form-card mb-4 p-3" style={{ background: '#f8fafc', border: '1px solid #cbd5e1' }}>
+          <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <div>
+              <h6 className="fw-bold mb-0" style={{ fontFamily: 'Syne, sans-serif', color: '#1F5C3A' }}>
+                <i className="bi bi-lightning-charge-fill me-1"></i>What-If Eligibility Unlock Simulator
+              </h6>
+              <div className="small text-muted">
+                Simulate improving your CGPA or clearing backlogs to preview newly unlocked campus drives.
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              disabled={simulating}
+              onClick={() => handleRunSimulation(simCgpa, simBacklogs)}
+            >
+              {simulating ? 'Calculating...' : 'Run Simulation'}
+            </button>
+          </div>
+
+          <div className="row g-3 align-items-center">
+            <div className="col-md-4">
+              <label className="form-label small fw-semibold mb-1">
+                Simulated CGPA: <span className="text-success">{Number(simCgpa).toFixed(2)}</span>
+              </label>
+              <input
+                type="range"
+                className="form-range"
+                min="5.0"
+                max="10.0"
+                step="0.1"
+                value={simCgpa}
+                onChange={(e) => {
+                  const val = parseFloat(e.target.value);
+                  setSimCgpa(val);
+                  handleRunSimulation(val, simBacklogs);
+                }}
+              />
+            </div>
+            <div className="col-md-3">
+              <label className="form-label small fw-semibold mb-1">
+                Simulated Active Backlogs: <span className="text-primary">{simBacklogs}</span>
+              </label>
+              <input
+                type="range"
+                className="form-range"
+                min="0"
+                max="5"
+                step="1"
+                value={simBacklogs}
+                onChange={(e) => {
+                  const val = parseInt(e.target.value, 10);
+                  setSimBacklogs(val);
+                  handleRunSimulation(simCgpa, val);
+                }}
+              />
+            </div>
+            <div className="col-md-5">
+              {simResult ? (
+                <div className="p-2 px-3 rounded bg-white border">
+                  <div className="small fw-bold text-dark">
+                    Eligible Drives: {simResult.currentEligibleCount} →{' '}
+                    <span className="text-success">{simResult.simulatedEligibleCount}</span>{' '}
+                    ({simResult.newlyUnlockedCount > 0 ? `+${simResult.newlyUnlockedCount} unlocked` : 'No change'})
+                  </div>
+                  {simResult.newlyUnlockedDrives?.length > 0 ? (
+                    <div className="small text-success mt-1">
+                      Unlocks: {simResult.newlyUnlockedDrives.slice(0, 4).map((d) => d.name).join(', ')}
+                      {simResult.maxPackageUnlocked > 0 ? ` · Up to ₹${simResult.maxPackageUnlocked} LPA` : ''}
+                    </div>
+                  ) : (
+                    <div className="small text-muted mt-1">Slide CGPA higher or backlogs to 0 to inspect unlocked drives.</div>
+                  )}
+                </div>
+              ) : (
+                <div className="small text-muted">Adjust sliders to compute counterfactual eligibility.</div>
+              )}
+            </div>
           </div>
         </div>
       )}

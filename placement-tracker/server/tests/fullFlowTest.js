@@ -32,6 +32,7 @@ const { verifyOfferCertificate } = require('../utils/offerCrypto');
 const Notification = require('../models/Notification');
 const { emitDriveTickerUpdate, emitRoundShortlistPush } = require('../socket/socketHandler');
 const AuditSnapshot = require('../models/AuditSnapshot');
+const AuditLog = require('../models/AuditLog');
 const {
   computeMedianCTC,
   computeNAACPlacementRate,
@@ -39,6 +40,8 @@ const {
   signAuditSnapshot,
   verifyAuditSnapshot,
 } = require('../utils/accreditationAudit');
+const { simulateEligibilityImpact } = require('../routes/eligibility');
+const { parseRollNoInput } = require('../routes/hrPortal');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'test_jwt_secret_key_12345';
 
@@ -627,9 +630,35 @@ async function runEnterpriseTestSuite() {
     }
     pass('NAAC/NIRF Statutory Metrics & Checksum Verified', `Even Median: ₹${evenMed.medianPackage} LPA | Rate: ${naacRatio}% | SHA-256: ${savedCryptAudit.checksumSha256.slice(0, 12)}...`);
 
+    // ── STEP 12: HR Magic-Link AuditLog & What-If Eligibility Simulator ──
+    console.log(`\n${colors.bright}[12/12] Testing Immutable AuditLog & What-If Eligibility Simulator...${colors.reset}`);
+    const parsedRolls = parseRollNoInput('4SF21CS088, 4SF21ME045\n4SF21CS088');
+    if (parsedRolls.length !== 2) throw new Error('Roll number deduplication failed');
+    const simResult = simulateEligibilityImpact(
+      { cgpa: 7.0, backlogs: 1, branch: 'CSE', isPlaced: false },
+      { cgpa: 8.5, backlogs: 0 },
+      [
+        { _id: driveCompany._id, name: 'Amazon Web Services', packageRange: { min: 14, max: 24 }, eligibilityCriteria: { minCGPA: 7.5, maxBacklogs: 0, branches: ['CSE'] } },
+      ]
+    );
+    if (simResult.newlyUnlockedCount !== 1 || simResult.maxPackageUnlocked !== 24) {
+      throw new Error(`Expected 1 newly unlocked drive (24 LPA), got ${JSON.stringify(simResult)}`);
+    }
+    const auditEntry = await AuditLog.create({
+      action: 'HR_MAGIC_LINK_MINTED',
+      actorId: adminUser._id,
+      actorRole: 'admin',
+      actorLabel: adminUser.name,
+      resourceType: 'CompanyDrive',
+      resourceId: driveCompany._id.toString(),
+      metadata: { roundLabel: 'Round 2' },
+    });
+    if (!auditEntry._id) throw new Error('Failed to write immutable AuditLog entry');
+    pass('AuditLog & What-If Eligibility Simulator Verified', `Unlocked: +${simResult.newlyUnlockedCount} drive (${simResult.maxPackageUnlocked} LPA)`);
+
     console.log(`\n${colors.bright}${colors.green}══════════════════════════════════════════════════════════════════════════════════════${colors.reset}`);
-    console.log(`${colors.bright}${colors.green}  ✔ ALL 11 ENTERPRISE INTEGRATION TEST SUITES PASSED FLAWLESSLY!${colors.reset}`);
-    console.log(`${colors.dim}  Verified: Auth, Roles, Drives, 1-Click Apply, Prep, NAAC, Security, RAG, Crypto, WebSockets, Checksums${colors.reset}`);
+    console.log(`${colors.bright}${colors.green}  ✔ ALL 12 ENTERPRISE INTEGRATION TEST SUITES PASSED FLAWLESSLY!${colors.reset}`);
+    console.log(`${colors.dim}  Verified: Auth, Roles, Drives, 1-Click Apply, Prep, NAAC, Security, RAG, Crypto, WebSockets, Checksums, HR/Sim${colors.reset}`);
     console.log(`${colors.bright}${colors.green}══════════════════════════════════════════════════════════════════════════════════════${colors.reset}\n`);
 
   } catch (error) {

@@ -4,6 +4,7 @@ const { protect } = require('../middleware/auth');
 const PrepQuestion = require('../models/PrepQuestion');
 const { generateJsonWithGemini } = require('../utils/geminiClient');
 const { computeLocalSemanticEmbedding, cosineSimilarity } = require('../utils/ragEngine');
+const { escapeRegex } = require('../utils/telemetry');
 
 const FALLBACK_BANKS = {
   aptitude: (company, role) => [
@@ -190,7 +191,7 @@ ${round === 'hr' ? 'Include behavioral, situational, and cultural fit questions.
       // Enrich first 1-2 technical slots from MongoDB PrepQuestion if matching company exists
       if (round === 'technical') {
         try {
-          const dbQs = await PrepQuestion.find({ companies: new RegExp(company, 'i') }).limit(2).lean();
+          const dbQs = await PrepQuestion.find({ companies: new RegExp(escapeRegex(company), 'i') }).limit(2).lean();
           dbQs.forEach((dq, idx) => {
             if (questions[idx]) {
               questions[idx] = {

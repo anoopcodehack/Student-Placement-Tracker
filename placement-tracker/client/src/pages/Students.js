@@ -5,6 +5,7 @@ import { toast } from 'react-toastify';
 import { useAuth } from '../context/AuthContext';
 import ConfirmModal from '../components/ConfirmModal';
 import { exportToExcel, exportToPDF } from '../utils/exportUtils';
+import * as XLSX from 'xlsx';
 import { Download } from 'lucide-react';
 
 const BRANCHES = ['CSE','ECE','EEE','ME','CE','IT','AIDS','AIML','CSD'];
@@ -16,6 +17,10 @@ export default function Students() {
   const [page, setPage] = useState(1);
   const [filters, setFilters] = useState({ branch:'', batch:'', isPlaced:'', search:'' });
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [showBulkModal, setShowBulkModal] = useState(false);
+  const [bulkRows, setBulkRows] = useState([]);
+  const [bulkFileName, setBulkFileName] = useState('');
+  const [bulkImporting, setBulkImporting] = useState(false);
   const { isAdmin } = useAuth();
   const navigate = useNavigate();
   const limit = 15;
@@ -41,6 +46,60 @@ export default function Students() {
       setDeleteTarget(null);
       fetchStudents();
     } catch (err) { toast.error(err.response?.data?.message || 'Delete failed'); }
+  };
+
+  const handleBulkFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, { type: 'array' });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const jsonRows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+      const normalized = jsonRows.map((r) => {
+        const getVal = (patterns) => {
+          const key = Object.keys(r).find((k) => patterns.some((p) => p.test(k)));
+          return key ? r[key] : '';
+        };
+        return {
+          name: String(getVal([/name/i, /student/i])).trim(),
+          rollNo: String(getVal([/roll/i, /usn/i, /reg/i])).trim().toUpperCase(),
+          email: String(getVal([/mail/i])).trim().toLowerCase(),
+          branch: String(getVal([/branch/i, /dept/i])).trim().toUpperCase(),
+          batch: getVal([/batch/i, /year/i]),
+          cgpa: getVal([/cgpa/i, /gpa/i]),
+          backlogs: getVal([/backlog/i, /arrear/i]) || 0,
+          phone: String(getVal([/phone/i, /mobile/i])).trim(),
+        };
+      }).filter((row) => row.rollNo && row.name && row.email);
+
+      setBulkRows(normalized);
+      setBulkFileName(file.name);
+      if (normalized.length === 0) {
+        toast.warning('No valid rows found (need Name, Roll No / USN, Email columns).');
+      }
+    } catch {
+      toast.error('Failed to read Excel / CSV file.');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handleBulkSubmit = async () => {
+    if (bulkRows.length === 0) return;
+    setBulkImporting(true);
+    try {
+      const res = await axios.post('/api/students/bulk', { students: bulkRows });
+      toast.success(res.data.message || 'Bulk student import completed!');
+      setShowBulkModal(false);
+      setBulkRows([]);
+      setBulkFileName('');
+      fetchStudents();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Bulk import failed');
+    } finally {
+      setBulkImporting(false);
+    }
   };
 
   const handleExport = async (type) => {
@@ -117,6 +176,13 @@ export default function Students() {
                 </li>
               </ul>
             </div>
+            <button
+              type="button"
+              className="btn btn-outline-success"
+              onClick={() => setShowBulkModal(true)}
+            >
+              <i className="bi bi-file-earmark-arrow-up me-2"></i>Bulk Import
+            </button>
             <Link to="/students/add" className="btn btn-primary">
               <i className="bi bi-person-plus-fill me-2"></i>Add Student
             </Link>
@@ -336,6 +402,81 @@ export default function Students() {
         onCancel={()=>setDeleteTarget(null)}
         confirmText="Delete Student"
       />
+
+      {showBulkModal && (
+        <>
+          <div className="modal-backdrop fade show" style={{ zIndex: 1040 }} onClick={() => setShowBulkModal(false)} />
+          <div className="modal fade show d-block" style={{ zIndex: 1050 }} tabIndex="-1">
+            <div className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+              <div className="modal-content" style={{ borderRadius: 16 }}>
+                <div className="modal-header">
+                  <h5 className="modal-title fw-bold" style={{ fontFamily: 'Syne, sans-serif' }}>
+                    <i className="bi bi-file-earmark-spreadsheet-fill text-success me-2"></i>
+                    Bulk Student Cohort Import (CSV / Excel)
+                  </h5>
+                  <button type="button" className="btn-close" onClick={() => setShowBulkModal(false)} />
+                </div>
+                <div className="modal-body">
+                  <p className="small text-muted mb-3">
+                    Upload an <code>.xlsx</code> or <code>.csv</code> file with columns:
+                    <strong> Name, Roll No (USN), Email, Branch, Batch, CGPA, Backlogs</strong>. Existing roll numbers update seamlessly.
+                  </p>
+                  <input
+                    type="file"
+                    accept=".xlsx,.xls,.csv"
+                    className="form-control mb-3"
+                    onChange={handleBulkFileChange}
+                  />
+                  {bulkRows.length > 0 && (
+                    <div className="border rounded p-2 bg-light">
+                      <div className="small fw-bold mb-2 text-success">
+                        Ready to import {bulkRows.length} student record(s) from "{bulkFileName}"
+                      </div>
+                      <div className="table-responsive" style={{ maxHeight: 240 }}>
+                        <table className="table table-sm mb-0" style={{ fontSize: '0.78rem' }}>
+                          <thead>
+                            <tr>
+                              <th>Roll No</th>
+                              <th>Name</th>
+                              <th>Branch</th>
+                              <th>Batch</th>
+                              <th>CGPA</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {bulkRows.slice(0, 15).map((r, i) => (
+                              <tr key={i}>
+                                <td><code>{r.rollNo}</code></td>
+                                <td>{r.name}</td>
+                                <td>{r.branch || 'Auto'}</td>
+                                <td>{r.batch || 'Auto'}</td>
+                                <td>{r.cgpa || '—'}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
+                </div>
+                <div className="modal-footer">
+                  <button type="button" className="btn btn-outline-secondary" onClick={() => setShowBulkModal(false)}>
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={bulkImporting || bulkRows.length === 0}
+                    onClick={handleBulkSubmit}
+                  >
+                    {bulkImporting ? 'Importing...' : `Import ${bulkRows.length} Students`}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }
